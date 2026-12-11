@@ -14,6 +14,7 @@ BriefReady turns an incomplete project request into a reviewable project brief. 
 - Fork Questions: choose among possible meanings of vague terms and copy a draft question. Choices are proposals, not confirmed requirements.
 - Reply Merge: paste a client reply, preview candidate changes, review the quotations and explicitly apply the changes. The brief includes a change log.
 - Optional Gemini structured-output analysis. It is off by default and requires a server-side API key.
+- Optional localStorage draft persistence is off by default; when enabled, the request, result, brief, questions and reply are saved on that browser. Unchecking it removes the saved draft.
 - The browser masks email addresses and phone numbers before it sends an AI request. The raw request is not sent to the AI endpoint by the client.
 - The API validates model output with Zod and checks verbatim quotations. AI findings with unsupported numeric values or vague wording remain Unclear.
 
@@ -46,7 +47,7 @@ The Vite development server supports the deterministic local analyzer. The \`/ap
 3. Apply the variables to Preview and Production, then redeploy.
 4. The app defaults to rule-based mode. A user must opt in to Gemini AI assist before an API request is made.
 
-Never commit a real API key. Do not paste secrets or highly sensitive content into the demo. Browser-side masking is a basic privacy measure, not a guarantee that every form of personal or confidential information will be detected.
+Never commit a real API key. Do not paste secrets or highly sensitive content into the demo. Browser-side masking is a basic privacy measure, not a guarantee that every form of personal or confidential information will be detected. Local draft persistence is opt-in and stores data in that browser's local storage.
 
 ## Verification and limitations
 
