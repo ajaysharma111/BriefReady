@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from "react";
-import { createRoot } from "react-dom/client";
 import {
   Sparkles, ClipboardList, FileText, CircleHelp, Copy, Check,
   RotateCcw, ShieldCheck, ArrowRight, AlertTriangle, Quote,
@@ -297,4 +296,4 @@ function Empty(props) {
   return <div className="empty">{props.text}</div>;
 }
 
-createRoot(document.getElementById("root")).render(<App />);
+export default App;
