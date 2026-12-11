@@ -197,6 +197,7 @@ function App() {
             <label className="consent-toggle"><input type="checkbox" checked={aiEnabled} onChange={function(e) { setAiEnabled(e.target.checked); }} /> <span>Enable Gemini AI assist using a redacted copy only</span></label>
             <span className="privacy-note"><Shield size={14} /> Email and phone masking runs in your browser before AI is called.</span>
           </div>
+          <p className="privacy-disclosure">When Gemini is enabled, only the redacted request is sent to Google. Do not include confidential, financial, medical or password information.</p>
           <p className="ai-status" role="status">{aiStatus}{redactionCount ? " Redacted " + redactionCount + " contact detail(s)." : ""}</p>
         </section>
 
