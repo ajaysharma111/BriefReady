@@ -296,6 +296,11 @@ export function buildBrief(result, source, reply) {
     }) : ["- No unclear wording detected by current rules."]),
     ...result.missing.map(function(item) { return "- " + item.text + ": TO BE CONFIRMED"; }),
     "",
+    "Rejected / excluded findings",
+    ...(result.rejected && result.rejected.length ? result.rejected.map(function(item) {
+      return "- " + item.type + ": " + item.text + (item.quote ? " (Source: “" + item.quote + "”)" : "");
+    }) : ["- None."]),
+    "",
     "Contradictions to resolve",
     ...(result.contradictions.length ? result.contradictions.map(function(item) { return "- " + item.label + ": " + item.issue; }) : ["- None detected by current checks."]),
     "",
