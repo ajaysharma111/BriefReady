@@ -112,9 +112,13 @@ export default async function handler(req, res) {
 
     const verified = validated.data.findings.map(function(item) {
       const matched = source.includes(item.quote);
+      const claimNumbers = String(item.text || "").match(/\d+(?:[.,]\d+)?/g) || [];
+      const quoteNumbers = item.quote.match(/\d+(?:[.,]\d+)?/g) || [];
+      const numericSupport = claimNumbers.every(function(number) { return quoteNumbers.includes(number); });
+      const vagueWording = /\b(modern|simple|easy|ASAP|quickly|soon|user-friendly|professional|high-quality|responsive)\b/i.test(item.quote);
       return Object.assign({}, item, {
-        status: matched && item.status === "Confirmed" ? "Confirmed" : "Unclear",
-        verified: matched
+        status: matched && numericSupport && !vagueWording && item.status === "Confirmed" ? "Confirmed" : "Unclear",
+        verified: Boolean(matched) && numericSupport
       });
     });
 
