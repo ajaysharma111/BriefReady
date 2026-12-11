@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Sparkles, ClipboardList, FileText, CircleHelp, Copy, Check,
   RotateCcw, ShieldCheck, ArrowRight, AlertTriangle, Quote,
@@ -9,6 +9,16 @@ import {
   maskSensitiveInfo, mergeClientReply, verifyAIResponse
 } from "./engine.js";
 import "./style.css";
+
+function loadDraftValue(key, fallback) {
+  try {
+    if (localStorage.getItem("briefready:remember") !== "true") return fallback;
+    const stored = localStorage.getItem("briefready:" + key);
+    return stored === null ? fallback : JSON.parse(stored);
+  } catch {
+    return fallback;
+  }
+}
 
 function copyText(text, setToast, label) {
   navigator.clipboard.writeText(text)
@@ -34,22 +44,44 @@ function FindingCard(props) {
 }
 
 function App() {
-  const [request, setRequest] = useState(demoRequest);
-  const [result, setResult] = useState(function() { return analyzeRequest(demoRequest); });
+  const [rememberDraft, setRememberDraft] = useState(function() { try { return localStorage.getItem("briefready:remember") === "true"; } catch { return false; } });
+  const [request, setRequest] = useState(function() { return loadDraftValue("request", demoRequest); });
+  const [result, setResult] = useState(function() { return loadDraftValue("result", analyzeRequest(demoRequest)); });
   const [active, setActive] = useState("overview");
-  const [brief, setBrief] = useState(function() { return buildBrief(analyzeRequest(demoRequest), demoRequest); });
+  const [brief, setBrief] = useState(function() { return loadDraftValue("brief", buildBrief(analyzeRequest(demoRequest), demoRequest)); });
   const [questionText, setQuestionText] = useState(function() { return analyzeRequest(demoRequest).questions.map(function(q, i) { return (i + 1) + ". " + q; }).join("\n"); });
   const [aiEnabled, setAiEnabled] = useState(false);
   const [aiStatus, setAiStatus] = useState("Rule-based analysis is ready. AI is optional.");
   const [aiBusy, setAiBusy] = useState(false);
   const [redactionCount, setRedactionCount] = useState(0);
   const [selectedQuote, setSelectedQuote] = useState("");
-  const [reply, setReply] = useState("");
+  const [reply, setReply] = useState(function() { return loadDraftValue("reply", ""); });
   const [mergePreview, setMergePreview] = useState(null);
   const [forkChoices, setForkChoices] = useState({});
   const [toast, setToast] = useState("");
 
   const total = result.confirmed.length + result.unclear.length + result.missing.length;
+
+  useEffect(function() {
+    try {
+      if (!rememberDraft) {
+        ["remember", "request", "result", "brief", "questions", "reply"].forEach(function(key) {
+          localStorage.removeItem("briefready:" + key);
+        });
+        return;
+      }
+      localStorage.setItem("briefready:remember", "true");
+      localStorage.setItem("briefready:request", JSON.stringify(request));
+      localStorage.setItem("briefready:result", JSON.stringify(result));
+      localStorage.setItem("briefready:brief", JSON.stringify(brief));
+      localStorage.setItem("briefready:questions", JSON.stringify(questionText));
+      localStorage.setItem("briefready:reply", JSON.stringify(reply));
+    } catch (error) {
+      setToast("Browser storage is unavailable. Your current work remains in this tab.");
+    }
+  }, [rememberDraft, request, result, brief, questionText, reply]);
+
+
   const selectedIndex = selectedQuote ? request.toLowerCase().indexOf(selectedQuote.toLowerCase()) : -1;
 
   const highlightedRequest = useMemo(function() {
@@ -198,6 +230,10 @@ function App() {
             <span className="privacy-note"><Shield size={14} /> Email and phone masking runs in your browser before AI is called.</span>
           </div>
           <p className="privacy-disclosure">When Gemini is enabled, only the redacted request is sent to Google. Do not include confidential, financial, medical or password information.</p>
+          <label className="remember-toggle">
+            <input type="checkbox" checked={rememberDraft} onChange={function(e) { setRememberDraft(e.target.checked); }} />
+            <span>Remember my draft on this device (localStorage). Uncheck to remove the saved draft.</span>
+          </label>
           <p className="ai-status" role="status">{aiStatus}{redactionCount ? " Redacted " + redactionCount + " contact detail(s)." : ""}</p>
         </section>
 
