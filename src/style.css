@@ -7,3 +7,6 @@
 
 
 .remember-toggle{display:flex;align-items:flex-start;gap:8px;margin-top:9px;color:#69768a;font-size:10px;line-height:1.5}.remember-toggle input{accent-color:#789b42;margin:1px 0 0;width:14px;height:14px;flex-shrink:0}
+
+
+.finding-card{display:block;width:100%;text-align:left;border-radius:8px;padding:12px 10px;margin:8px 0;background:#fff;border:1px solid #e9edf2;color:inherit}.finding-card.finding-selected{border-color:#9dbd6b;background:#f8fbf3}.source-hint-button{display:inline-block;border:0;background:transparent;padding:4px 0;cursor:pointer;font:inherit}.finding-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}.finding-action{border:1px solid #dce5d1;background:#f4f8ef;color:#587637;border-radius:6px;padding:6px 9px;font-size:9px;font-weight:700;cursor:pointer}.finding-action.reject{border-color:#f0d9d9;background:#fff7f7;color:#a45353}.finding-action:hover{filter:brightness(.97)}.finding-action:focus-visible,.source-hint-button:focus-visible{outline:3px solid #9fc66d;outline-offset:2px}
