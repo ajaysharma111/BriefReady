@@ -49,7 +49,7 @@ function App() {
   const [result, setResult] = useState(function() { return loadDraftValue("result", analyzeRequest(demoRequest)); });
   const [active, setActive] = useState("overview");
   const [brief, setBrief] = useState(function() { return loadDraftValue("brief", buildBrief(analyzeRequest(demoRequest), demoRequest)); });
-  const [questionText, setQuestionText] = useState(function() { return analyzeRequest(demoRequest).questions.map(function(q, i) { return (i + 1) + ". " + q; }).join("\n"); });
+  const [questionText, setQuestionText] = useState(function() { return loadDraftValue("questions", analyzeRequest(demoRequest).questions.map(function(q, i) { return (i + 1) + ". " + q; }).join("\n")); });
   const [aiEnabled, setAiEnabled] = useState(false);
   const [aiStatus, setAiStatus] = useState("Rule-based analysis is ready. AI is optional.");
   const [aiBusy, setAiBusy] = useState(false);
