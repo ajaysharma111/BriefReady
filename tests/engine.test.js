@@ -43,4 +43,19 @@ describe("BriefReady evidence and privacy engine", function() {
     expect(merged.changes.some(function(change) { return change.item === "Budget"; })).toBe(true);
     expect(result.missing.some(function(item) { return item.key === "budget"; })).toBe(true);
   });
+
+  it("does not confirm a numeric value that is absent from its source quote", function() {
+    const items = verifyAIResponse(
+      { findings: [{ type: "Budget", text: "Budget ₹50,000", quote: "The budget is reasonable.", status: "Confirmed" }] },
+      "The budget is reasonable.",
+      "The budget is reasonable."
+    );
+    expect(items[0].status).toBe("Unclear");
+    expect(items[0].verified).toBe(false);
+  });
+
+  it("recognizes a day-month-year deadline", function() {
+    const result = analyzeRequest("Finish the website by 18 December 2026.");
+    expect(result.missing.some(function(item) { return item.key === "deadline"; })).toBe(false);
+  });
 });
