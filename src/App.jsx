@@ -28,18 +28,26 @@ function copyText(text, setToast, label) {
 
 function FindingCard(props) {
   const item = props.item;
+  const isConfirmed = item.status === "Confirmed";
   return (
-    <button className={"finding finding-button " + (props.selected ? "finding-selected" : "")} onClick={props.onSelect} type="button">
+    <article className={"finding finding-card " + (props.selected ? "finding-selected" : "")}>
       <div className="finding-top">
         <span className="type">{item.type}</span>
-        <span className={"mini-badge " + (item.status === "Confirmed" ? "ok" : "warn")}>{item.status}</span>
+        <span className={"mini-badge " + (isConfirmed ? "ok" : "warn")}>{item.status}</span>
       </div>
       <b>{item.text}</b>
       {item.quote && <div className="quote"><Quote size={12} /><span>“{item.quote}”</span></div>}
       {item.question && <p className="suggestion">Ask: {item.question}</p>}
       {item.verificationNote && <p className="verification-note">{item.verificationNote}</p>}
-      <span className="source-hint">Click to highlight source</span>
-    </button>
+      <button className="source-hint source-hint-button" type="button" onClick={props.onSelect}>Highlight source in original request</button>
+      <div className="finding-actions">
+        <button type="button" className="finding-action" onClick={function() { props.onStatusChange(item, isConfirmed ? "Unclear" : "Confirmed"); }}>
+          {isConfirmed ? "Move to Unclear" : "Accept as Confirmed"}
+        </button>
+        <button type="button" className="finding-action reject" onClick={function() { props.onStatusChange(item, "Rejected"); }}>Reject finding</button>
+      </div>
+      {item.reviewedByUser && <p className="verification-note">Reviewed by you</p>}
+    </article>
   );
 }
 
@@ -61,6 +69,27 @@ function App() {
   const [toast, setToast] = useState("");
 
   const total = result.confirmed.length + result.unclear.length + result.missing.length;
+
+  const updateFindingStatus = function(item, nextStatus) {
+    const next = Object.assign({}, result, {
+      confirmed: result.confirmed.filter(function(old) { return old.id !== item.id; }),
+      unclear: result.unclear.filter(function(old) { return old.id !== item.id; }),
+      rejected: (result.rejected || []).slice()
+    });
+    if (nextStatus === "Confirmed") {
+      next.confirmed.push(Object.assign({}, item, { status: "Confirmed", reviewedByUser: true }));
+    } else if (nextStatus === "Unclear") {
+      next.unclear.push(Object.assign({}, item, { status: "Unclear", reviewedByUser: true }));
+    } else {
+      next.rejected.push(Object.assign({}, item, { status: "Rejected", reviewedByUser: true }));
+    }
+    setResult(next);
+    setBrief(buildBrief(next, request, reply));
+    const nextQuestions = next.unclear.filter(function(x) { return x.question; }).map(function(x) { return x.question; })
+      .concat(next.missing.map(function(x) { return x.question; })).filter(Boolean).slice(0, 5);
+    setQuestionText(nextQuestions.map(function(q, i) { return (i + 1) + ". " + q; }).join("\n"));
+    setToast(nextStatus === "Rejected" ? "Finding rejected and recorded in the brief." : "Finding status updated. Review the brief before sharing.");
+  };
 
   useEffect(function() {
     try {
@@ -254,12 +283,12 @@ function App() {
             <section className="panel">
               <div className="panel-title"><div><span className="status-dot green"></span><h3>Confirmed requirements</h3></div><span className="count">{result.confirmed.length}</span></div>
               <p className="panel-help">Explicit details detected in the request. Click a finding to highlight its original words.</p>
-              {result.confirmed.length ? result.confirmed.map(function(item) { return <FindingCard key={item.id} item={item} selected={selectedQuote === item.quote} onSelect={function() { chooseQuote(item); }} />; }) : <Empty text="No explicit requirements detected yet." />}
+              {result.confirmed.length ? result.confirmed.map(function(item) { return <FindingCard key={item.id} item={item} selected={selectedQuote === item.quote} onSelect={function() { chooseQuote(item); }} onStatusChange={updateFindingStatus} />; }) : <Empty text="No explicit requirements detected yet." />}
             </section>
             <section className="panel">
               <div className="panel-title"><div><span className="status-dot amber"></span><h3>Unclear wording</h3></div><span className="count">{result.unclear.length}</span></div>
               <p className="panel-help">Vague meaning and imprecise timing stay Unclear until the client answers.</p>
-              {result.unclear.length ? result.unclear.map(function(item) { return <FindingCard key={item.id} item={item} selected={selectedQuote === item.quote} onSelect={function() { chooseQuote(item); }} />; }) : <Empty text="No obvious vague terms detected." />}
+              {result.unclear.length ? result.unclear.map(function(item) { return <FindingCard key={item.id} item={item} selected={selectedQuote === item.quote} onSelect={function() { chooseQuote(item); }} onStatusChange={updateFindingStatus} />; }) : <Empty text="No obvious vague terms detected." />}
             </section>
             <section className="panel missing-panel">
               <div className="panel-title"><div><span className="status-dot red"></span><h3>Missing decisions</h3></div><span className="count">{result.missing.length}</span></div>
