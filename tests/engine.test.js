@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   analyzeRequest, detectContradictions, maskSensitiveInfo,
-  mergeClientReply, verifyAIResponse
+  mergeClientReply, verifyAIResponse, buildBrief
 } from "../src/engine.js";
 
 describe("BriefReady evidence and privacy engine", function() {
@@ -57,5 +57,12 @@ describe("BriefReady evidence and privacy engine", function() {
   it("recognizes a day-month-year deadline", function() {
     const result = analyzeRequest("Finish the website by 18 December 2026.");
     expect(result.missing.some(function(item) { return item.key === "deadline"; })).toBe(false);
+  });
+
+  it("keeps rejected findings out of confirmed output and records them in the brief", function() {
+    const result = analyzeRequest("Build a home page.");
+    result.rejected = [{ type: "Feature", text: "unrequested chat widget", quote: "none", status: "Rejected" }];
+    expect(buildBrief(result, "Build a home page.")).toContain("Rejected / excluded findings");
+    expect(buildBrief(result, "Build a home page.")).toContain("unrequested chat widget");
   });
 });
