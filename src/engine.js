@@ -154,8 +154,12 @@ export function analyzeRequest(source) {
     });
   }
   const cleanConfirmed = dedupe(confirmed);
+  const unclearSeen = new Set();
   const cleanUnclear = dedupe(unclear).filter(function(item) {
-    return !cleanConfirmed.some(function(c) { return c.text.toLowerCase() === item.text.toLowerCase(); });
+    const normalized = item.text.replace(/[“”"]/g, "").trim().toLowerCase();
+    if (unclearSeen.has(normalized)) return false;
+    unclearSeen.add(normalized);
+    return !cleanConfirmed.some(function(c) { return c.text.toLowerCase() === normalized; });
   });
 
   MISSING_RULES.forEach(function(rule) {
