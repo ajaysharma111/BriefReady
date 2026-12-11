@@ -10,6 +10,7 @@ BriefReady turns an incomplete project request into a reviewable project brief. 
 - Identify missing decisions with an ordered clarification checklist.
 - Detect selected scope, login and device-support contradictions, showing both source sentences.
 - Click a finding to highlight the source sentence in the original request.
+- Accept a finding, move it to Unclear, or reject it individually; rejected suggestions are retained in the brief.
 - Generate an editable brief and prioritized client questions; copy either output.
 - Fork Questions: choose among possible meanings of vague terms and copy a draft question. Choices are proposals, not confirmed requirements.
 - Reply Merge: paste a client reply, preview candidate changes, review the quotations and explicitly apply the changes. The brief includes a change log.
