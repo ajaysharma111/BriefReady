@@ -209,8 +209,8 @@ export function verifyAIResponse(payload, maskedSource, originalSource) {
       start: originalStart,
       end: originalStart >= 0 ? originalStart + quote.length : -1,
       source: "Gemini",
-      verified: Boolean(matched),
-      verificationNote: matched ? "Exact quote found in the redacted request." : "Quote not found exactly; downgraded to Unclear."
+      verified: Boolean(matched) && numericSupport,
+      verificationNote: !matched ? "Quote not found exactly; downgraded to Unclear." : !numericSupport ? "A numeric claim was not present in the quote; downgraded to Unclear." : vagueWording ? "The quote contains vague wording and remains Unclear." : "Exact quote and numeric values checked against the redacted request."
     };
   });
 }
