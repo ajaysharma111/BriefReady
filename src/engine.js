@@ -14,7 +14,7 @@ const VAGUE_RULES = [
 ];
 
 const MISSING_RULES = [
-  { key: "deadline", label: "Deadline", priority: 1, question: "What is the exact delivery deadline, including date, time and time zone?", test: function(s) { return /\b(?:by|before|on|due|deadline|launch|deliver|finish)\b[^.!?]{0,70}\b(?:\d{1,2}(?:st|nd|rd|th)?[/-]\d{1,2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}|\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|monday|tuesday|wednesday|thursday|friday|saturday|sunday|202\d)\b/i.test(s); } },
+  { key: "deadline", label: "Deadline", priority: 1, question: "What is the exact delivery deadline, including date, time and time zone?", test: function(s) { return /\b(?:by|before|on|due|deadline|launch|deliver|finish)\b[^.!?]{0,70}\b(?:\d{1,2}(?:st|nd|rd|th)?[/-]\d{1,2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}|\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+20\d{2}|\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|monday|tuesday|wednesday|thursday|friday|saturday|sunday|202\d)\b/i.test(s); } },
   { key: "scope", label: "Scope and pages", priority: 2, question: "Are there any additional pages, user roles, workflows or deliverables beyond those listed?", test: function(s) { return /\b(home ?page|homepage|landing page|about page|contact page|pricing page|services page|dashboard|checkout|deliverables|scope)\b/i.test(s); } },
   { key: "features", label: "Core functionality", priority: 3, question: "What must each main feature do, and which features are essential for the first release?", test: function(s) { return /\b(feature|functionality|must support|booking|payment|login|search|upload|download|checkout|workflow)\b/i.test(s); } },
   { key: "budget", label: "Budget", priority: 4, question: "What is the approved project budget or budget range, and in which currency?", test: function(s) { return /(?:₹|inr|usd|\$|€|£)\s?\d|\d[\d,]*(?:\.\d+)?\s?(?:inr|rupees|usd|dollars|eur|euros)/i.test(s); } },
@@ -192,8 +192,12 @@ export function verifyAIResponse(payload, maskedSource, originalSource) {
   const findings = Array.isArray(payload && payload.findings) ? payload.findings : [];
   return findings.slice(0, 30).map(function(item, index) {
     const quote = typeof item.quote === "string" ? item.quote.trim() : "";
-    const matched = quote && exactLocation(maskedSource, quote) >= 0;
-    const status = matched && item.status === "Confirmed" ? "Confirmed" : "Unclear";
+    const matched = Boolean(quote) && exactLocation(maskedSource, quote) >= 0;
+    const claimNumbers = (String(item.text || "").match(/\d+(?:[.,]\d+)?/g) || []);
+    const quoteNumbers = quote.match(/\d+(?:[.,]\d+)?/g) || [];
+    const numericSupport = claimNumbers.every(function(number) { return quoteNumbers.includes(number); });
+    const vagueWording = /\b(modern|simple|easy|ASAP|quickly|soon|user-friendly|professional|high-quality|responsive)\b/i.test(quote);
+    const status = matched && numericSupport && !vagueWording && item.status === "Confirmed" ? "Confirmed" : "Unclear";
     const originalStart = quote ? exactLocation(originalSource, quote) : -1;
     return {
       id: "ai-" + index,
