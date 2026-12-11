@@ -85,7 +85,6 @@ export default async function handler(req, res) {
         generationConfig: {
           responseMimeType: "application/json",
           responseJsonSchema: responseJsonSchema,
-          temperature: 0.1
         }
       }),
       signal: controller.signal
