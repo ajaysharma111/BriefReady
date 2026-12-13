@@ -76,7 +76,7 @@ describe("BriefReady evidence and privacy engine", function() {
     const result = detectContradictions("Do not include login. Users must log in.");
     const conflict = result.find(function(item) { return item.id === "login-conflict"; });
     expect(conflict).toBeTruthy();
-    expect(conflict.quotes).toEqual(["Do not include login", "must log in"]);
+    expect(conflict.quotes).toEqual(["Do not include login.", "Users must log in."]);
   });
 
   it("shows distinct evidence fragments for a device conflict in one sentence", function() {
