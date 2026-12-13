@@ -169,8 +169,9 @@ function App() {
         setAiStatus("Gemini-assisted analysis ran. Exact quotes were checked against the redacted request; unsupported claims remain Unclear.");
         setToast("Request reviewed with AI assistance and evidence checks.");
       } catch (error) {
-        setAiStatus((error && error.message ? error.message : "AI unavailable.") + " Rule-based results are retained.");
-        setToast("AI unavailable. Rule-based review is ready.");
+        const message = error && error.message ? error.message : "AI analysis is temporarily unavailable.";
+        setAiStatus(message + " Rule-based results are retained.");
+        setToast(message.length > 68 ? "Gemini unavailable. Rule-based review is ready." : message);
       }
     } else {
       setRedactionCount(0);

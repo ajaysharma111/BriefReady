@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { getModelFallbackSequence } from "../api/analyze.js";
 import {
   analyzeRequest, detectContradictions, maskSensitiveInfo,
   mergeClientReply, verifyAIResponse, buildBrief
@@ -57,6 +58,18 @@ describe("BriefReady evidence and privacy engine", function() {
   it("recognizes a day-month-year deadline", function() {
     const result = analyzeRequest("Finish the website by 18 December 2026.");
     expect(result.missing.some(function(item) { return item.key === "deadline"; })).toBe(false);
+  });
+
+  it("creates an ordered Gemini fallback list without duplicate model names", function() {
+    expect(getModelFallbackSequence("gemini-3.5-flash-lite")).toEqual([
+      "gemini-3.5-flash-lite",
+      "gemini-3.1-flash-lite",
+      "gemini-3.8-flash"
+    ]);
+    expect(getModelFallbackSequence("gemini-3.1-flash-lite")).toEqual([
+      "gemini-3.1-flash-lite",
+      "gemini-3.8-flash"
+    ]);
   });
 
   it("keeps rejected findings out of confirmed output and records them in the brief", function() {

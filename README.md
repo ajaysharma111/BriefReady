@@ -39,6 +39,10 @@ npm run dev
 
 The Vite development server supports the deterministic local analyzer. The \`/api/analyze\` endpoint is a Vercel function; test the function locally with the Vercel CLI after linking the project.
 
+## Gemini availability and fallback behavior
+
+The Gemini API function uses the configured primary model first. On transient model-capacity errors (503/504), it retries the primary model once with a short backoff, then tries `gemini-3.1-flash-lite` and `gemini-3.8-flash` in order. A successful fallback is reported in the API response. Authentication and quota errors are returned directly instead of being retried as capacity errors. If every model is unavailable, the user still receives the deterministic rule-based analysis and a clear retry message.
+
 ## Enable Gemini AI assist
 
 1. Create a Gemini API key in Google AI Studio.
