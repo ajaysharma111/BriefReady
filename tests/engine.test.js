@@ -72,6 +72,29 @@ describe("BriefReady evidence and privacy engine", function() {
     ]);
   });
 
+  it("detects a conflict between excluding login and requiring sign-in", function() {
+    const result = detectContradictions("Do not include login. Users must log in.");
+    const conflict = result.find(function(item) { return item.id === "login-conflict"; });
+    expect(conflict).toBeTruthy();
+    expect(conflict.quotes).toEqual(["Do not include login.", "Users must log in."]);
+  });
+
+  it("shows distinct evidence fragments for a device conflict in one sentence", function() {
+    const result = detectContradictions("Make it mobile only and desktop only.");
+    const conflict = result.find(function(item) { return item.id === "device-conflict"; });
+    expect(conflict).toBeTruthy();
+    expect(conflict.quotes).toEqual(["mobile only", "desktop only"]);
+  });
+
+  it("does not treat an approved budget as acceptance criteria in Reply Merge", function() {
+    const result = analyzeRequest("Build a brochure website.");
+    const merged = mergeClientReply(result, "The approved budget is INR 40,000.");
+    expect(merged.changes.map(function(change) { return change.item; })).toEqual(["Budget"]);
+    expect(merged.result.missing.some(function(item) { return item.key === "acceptance"; })).toBe(true);
+    const explicit = mergeClientReply(result, "The approved budget is INR 40,000. The project is accepted when all checkout tests pass.");
+    expect(explicit.changes.some(function(change) { return change.item === "Acceptance criteria"; })).toBe(true);
+  });
+
   it("keeps rejected findings out of confirmed output and records them in the brief", function() {
     const result = analyzeRequest("Build a home page.");
     result.rejected = [{ type: "Feature", text: "unrequested chat widget", quote: "none", status: "Rejected" }];

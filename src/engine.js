@@ -74,40 +74,58 @@ export function maskSensitiveInfo(source) {
 
 export function detectContradictions(source) {
   const sentences = sentenceList(source);
-  const singlePage = sentences.find(function(s) { return /\b(?:one|single|1)[ -]page\b/i.test(s); });
-  const multiplePages = sentences.find(function(s) { return /\b(?:separate|multiple|several)\s+(?:pages|screens)\b|\b(?:home|about|contact|pricing)\s+page\b/i.test(s); });
   const contradictions = [];
-  if (singlePage && multiplePages && singlePage !== multiplePages) {
+  const quotePair = function(firstSentence, secondSentence, firstPattern, secondPattern) {
+    if (firstSentence === secondSentence) {
+      const first = firstSentence.match(firstPattern);
+      const second = secondSentence.match(secondPattern);
+      return [first ? first[0] : firstSentence, second ? second[0] : secondSentence];
+    }
+    return [firstSentence, secondSentence];
+  };
+
+  const singlePagePattern = /\b(?:one|single|1)[ -]page\b/i;
+  const multiplePagesPattern = /\b(?:separate|multiple|several)\s+(?:pages|screens)\b|\b(?:home|about|contact|pricing)\s+page\b/i;
+  const singlePage = sentences.find(function(s) { return singlePagePattern.test(s); });
+  const multiplePages = sentences.find(function(s) { return multiplePagesPattern.test(s); });
+  if (singlePage && multiplePages) {
     contradictions.push({
       id: "scope-page-conflict",
       label: "Page-count conflict",
       issue: "The request appears to ask for one page and multiple or separately named pages.",
-      quotes: [singlePage, multiplePages],
+      quotes: quotePair(singlePage, multiplePages, singlePagePattern, multiplePagesPattern),
       question: "Should this be a single-page website or a multi-page website?"
     });
   }
-  const noLogin = sentences.find(function(s) { return /\b(?:no|without|exclude|do not include)\s+(?:a\s+)?login\b/i.test(s); });
-  const needsLogin = sentences.find(function(s) { return /\b(?:login required|must log in|user login|include login|sign in required)\b/i.test(s); });
-  if (noLogin && needsLogin && noLogin !== needsLogin) {
+
+  const noLoginPattern = /\b(?:no|without|exclude|do not include)\s+(?:a\s+)?login\b/i;
+  const needsLoginPattern = /\b(?:login required|must log in|users?\s+(?:must|need to)\s+log in|sign in required|login is required)\b/i;
+  const noLogin = sentences.find(function(s) { return noLoginPattern.test(s); });
+  const needsLogin = sentences.find(function(s) { return needsLoginPattern.test(s); });
+  if (noLogin && needsLogin) {
     contradictions.push({
       id: "login-conflict",
       label: "Login requirement conflict",
       issue: "One statement excludes login while another requires it.",
-      quotes: [noLogin, needsLogin],
+      quotes: quotePair(noLogin, needsLogin, noLoginPattern, needsLoginPattern),
       question: "Should users log in, or should the product work without accounts?"
     });
   }
-  const mobileOnly = sentences.find(function(s) { return /\bmobile only\b/i.test(s); });
-  const desktopOnly = sentences.find(function(s) { return /\bdesktop only\b/i.test(s); });
+
+  const mobileOnlyPattern = /\bmobile only\b/i;
+  const desktopOnlyPattern = /\bdesktop only\b/i;
+  const mobileOnly = sentences.find(function(s) { return mobileOnlyPattern.test(s); });
+  const desktopOnly = sentences.find(function(s) { return desktopOnlyPattern.test(s); });
   if (mobileOnly && desktopOnly) {
     contradictions.push({
       id: "device-conflict",
       label: "Device-support conflict",
       issue: "The request specifies both mobile-only and desktop-only support.",
-      quotes: [mobileOnly, desktopOnly],
+      quotes: quotePair(mobileOnly, desktopOnly, mobileOnlyPattern, desktopOnlyPattern),
       question: "Which device types must the product support?"
     });
   }
+
   return contradictions;
 }
 
@@ -225,9 +243,9 @@ export function mergeClientReply(result, reply) {
     features: /\b(?:feature|booking|payment|login|search|upload|download|checkout|must support)\b/i,
     budget: /(?:₹|inr|usd|\$|€|£)\s?\d|\d[\d,]*(?:\.\d+)?\s?(?:inr|rupees|usd|dollars|eur|euros)/i,
     content: /\b(?:provide|send|supply|content|copy|photos|images|logo|assets)\b/i,
-    acceptance: /\b(?:acceptance|definition of done|approved|sign[- ]off|success criteria|complete when)\b/i,
+    acceptance: /\b(?:acceptance criteria|definition of done|success criteria|sign[- ]off|approval criteria|approved when|accepted when|done when|complete when|all tests? pass|passes? (?:all )?(?:tests|checks|criteria))\b/i,
     revisions: /\b\d+\s+(?:revision|review|feedback)\s+rounds?\b|\b(?:one|two|three|four|five)\s+(?:revision|review)\s+rounds?\b/i,
-    responsibility: /\b(?:responsible|we will|client will|i will|you will|provide|approval|testing)\b/i,
+    responsibility: /\b(?:responsible for|responsibility for|we will handle|client will handle|i will handle|you will handle|client is responsible|we are responsible|assigned to|person responsible)\b/i,
     ownership: /\b(?:own|ownership|source code|repository|domain|hosting|handover)\b/i
   };
 
