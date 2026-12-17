@@ -6,8 +6,14 @@ import {
 } from "lucide-react";
 import {
   analyzeRequest, buildBrief, demoRequest, detectContradictions,
-  maskSensitiveInfo, mergeClientReply, verifyAIResponse
+  maskSensitiveInfo, verifyAIResponse
 } from "./engine.js";
+import {
+  PROJECT_TEMPLATES, TEMPLATE_LANGUAGE_OPTIONS, detectProjectTemplate,
+  detectRequestLanguage, getTemplateQuestions, localizeClarificationQuestions,
+  buildReplyProposals, applyReplyProposal as applyRound3ReplyProposal,
+  calculateReadiness
+} from "./round3.js";
 import "./style.css";
 
 function loadDraftValue(key, fallback) {
@@ -66,9 +72,26 @@ function App() {
   const [reply, setReply] = useState(function() { return loadDraftValue("reply", ""); });
   const [mergePreview, setMergePreview] = useState(null);
   const [forkChoices, setForkChoices] = useState({});
+  const [templateChoice, setTemplateChoice] = useState("auto");
+  const [questionLanguage, setQuestionLanguage] = useState("en");
+  const [replyProposals, setReplyProposals] = useState(function() { return loadDraftValue("replyProposals", []); });
+  const [mergeHistory, setMergeHistory] = useState(function() { return loadDraftValue("mergeHistory", []); });
   const [toast, setToast] = useState("");
 
+  const activeTemplateId = templateChoice === "auto" ? detectProjectTemplate(request).templateId : templateChoice;
+  const templateQuestions = getTemplateQuestions(activeTemplateId, questionLanguage);
+  const readiness = calculateReadiness(result, replyProposals, activeTemplateId);
   const total = result.confirmed.length + result.unclear.length + result.missing.length;
+
+  const makeQuestionDraft = function(nextResult, nextTemplateId, nextLanguage) {
+    const base = localizeClarificationQuestions(nextResult.questions || [], nextLanguage);
+    const template = getTemplateQuestions(nextTemplateId, nextLanguage).map(function(item) {
+      return "[" + PROJECT_TEMPLATES[nextTemplateId].label + " · template prompt] " + item.prompt;
+    });
+    const combined = base.concat(template);
+    return combined.filter(function(item, index) { return combined.indexOf(item) === index; })
+      .map(function(item, index) { return (index + 1) + ". " + item; }).join("\n");
+  };
 
   const updateFindingStatus = function(item, nextStatus) {
     const next = Object.assign({}, result, {
@@ -94,7 +117,7 @@ function App() {
   useEffect(function() {
     try {
       if (!rememberDraft) {
-        ["remember", "request", "result", "brief", "questions", "reply"].forEach(function(key) {
+        ["remember", "request", "result", "brief", "questions", "reply", "replyProposals", "mergeHistory"].forEach(function(key) {
           localStorage.removeItem("briefready:" + key);
         });
         return;
@@ -105,10 +128,12 @@ function App() {
       localStorage.setItem("briefready:brief", JSON.stringify(brief));
       localStorage.setItem("briefready:questions", JSON.stringify(questionText));
       localStorage.setItem("briefready:reply", JSON.stringify(reply));
+      localStorage.setItem("briefready:replyProposals", JSON.stringify(replyProposals));
+      localStorage.setItem("briefready:mergeHistory", JSON.stringify(mergeHistory));
     } catch (error) {
       setToast("Browser storage is unavailable. Your current work remains in this tab.");
     }
-  }, [rememberDraft, request, result, brief, questionText, reply]);
+  }, [rememberDraft, request, result, brief, questionText, reply, replyProposals, mergeHistory]);
 
 
   const selectedIndex = selectedQuote ? request.toLowerCase().indexOf(selectedQuote.toLowerCase()) : -1;
@@ -129,12 +154,14 @@ function App() {
     }
     setAiBusy(true);
     setMergePreview(null);
+    setReplyProposals([]);
+    setMergeHistory([]);
     setForkChoices({});
     setSelectedQuote("");
     const base = analyzeRequest(request);
     setResult(base);
     setBrief(buildBrief(base, request));
-    setQuestionText(base.questions.map(function(q, i) { return (i + 1) + ". " + q; }).join("\n"));
+    setQuestionText(makeQuestionDraft(base, activeTemplateId, questionLanguage));
     setActive("overview");
     setAiStatus("Rule-based analysis completed.");
     if (aiEnabled) {
@@ -144,7 +171,7 @@ function App() {
         const response = await fetch("/api/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ source: redacted.maskedText })
+          body: JSON.stringify({ source: redacted.maskedText, language: questionLanguage })
         });
         const data = await response.json().catch(function() { return {}; });
         if (!response.ok) throw new Error(data.error || "AI analysis is unavailable.");
@@ -166,6 +193,7 @@ function App() {
         });
         setResult(merged);
         setBrief(buildBrief(merged, request));
+        setQuestionText(makeQuestionDraft(merged, activeTemplateId, questionLanguage));
         setAiStatus("Gemini-assisted analysis ran. Exact quotes were checked against the redacted request; unsupported claims remain Unclear.");
         setToast("Request reviewed with AI assistance and evidence checks.");
       } catch (error) {
@@ -195,22 +223,77 @@ function App() {
       setToast("Paste the client's reply first.");
       return;
     }
-    const merged = mergeClientReply(result, reply);
-    setMergePreview(merged);
+    const proposals = buildReplyProposals(result, reply);
+    setReplyProposals(proposals);
+    if (!proposals.length) {
+      setToast("No reply sentence matched a currently missing decision. No brief changes were made.");
+      return;
+    }
+    setToast(proposals.length + " per-question proposal(s) ready for review. Nothing has been applied.");
   };
 
-  const acceptMerge = function() {
-    if (!mergePreview) return;
-    setResult(mergePreview.result);
-    const nextBrief = buildBrief(mergePreview.result, request, reply);
+  const decideReplyProposal = function(proposal, action) {
+    if (action === "reject") {
+      setReplyProposals(function(old) { return old.map(function(item) { return item.id === proposal.id ? Object.assign({}, item, { status: "Rejected" }) : item; }); });
+      setMergeHistory(function(old) { return old.concat([{ id: Date.now(), action: "Rejected", fieldLabel: proposal.fieldLabel, quote: proposal.quote, timestamp: new Date().toISOString() }]); });
+      setToast("Proposal rejected. The project brief was not changed.");
+      return;
+    }
+    if (action === "followup") {
+      const followup = proposal.question;
+      setQuestionText(function(old) { return (old ? old + "\n" : "") + (old.split("\n").length + 1) + ". " + followup; });
+      setReplyProposals(function(old) { return old.map(function(item) { return item.id === proposal.id ? Object.assign({}, item, { status: "Follow-up drafted" }) : item; }); });
+      setActive("questions");
+      setToast("Follow-up added to your editable client questions. Nothing was sent.");
+      return;
+    }
+    if (action === "accept" && proposal.status !== "Proposed") {
+      setToast("This item needs clarification or conflict resolution. Use Edit & Accept only after entering a clear value.");
+      return;
+    }
+    const acceptedValue = action === "edit" ? proposal.editedValue : proposal.proposedValue;
+    const applied = applyRound3ReplyProposal(result, proposal, acceptedValue);
+    if (!applied.applied) {
+      setToast("A non-empty value and exact client quotation are required.");
+      return;
+    }
+    const nextBrief = buildBrief(applied.result, request, reply);
+    const timestamp = new Date().toISOString();
+    const event = {
+      id: Date.now(), action: "Accepted", fieldLabel: proposal.fieldLabel,
+      quote: proposal.quote, acceptedValue: acceptedValue, timestamp: timestamp,
+      beforeResult: result, beforeBrief: brief
+    };
+    setMergeHistory(function(old) { return old.concat([event]); });
+    setResult(applied.result);
     setBrief(nextBrief);
-    const questions = mergePreview.result.missing.map(function(item) { return item.question; })
-      .concat(mergePreview.result.unclear.filter(function(item) { return item.status === "Unclear"; }).map(function(item) { return item.question; }))
-      .filter(Boolean).slice(0, 5);
-    setQuestionText(questions.map(function(q, i) { return (i + 1) + ". " + q; }).join("\n"));
-    setMergePreview(null);
-    setActive("brief");
-    setToast("Reply changes applied. Review the change log before sharing.");
+    setReplyProposals(function(old) { return old.map(function(item) { return item.id === proposal.id ? Object.assign({}, item, { status: "Accepted", acceptedValue: acceptedValue }) : item; }); });
+    setToast("Approved reply value added to the brief with its source quote and history entry.");
+  };
+
+  const restoreLastAccepted = function() {
+    const previous = mergeHistory.slice().reverse().find(function(item) { return item.action === "Accepted" && item.beforeResult; });
+    if (!previous) {
+      setToast("There is no accepted Reply Merge change to restore.");
+      return;
+    }
+    setResult(previous.beforeResult);
+    setBrief(previous.beforeBrief);
+    setReplyProposals(function(old) { return old.map(function(item) { return item.fieldLabel === previous.fieldLabel && item.status === "Accepted" ? Object.assign({}, item, { status: "Proposed" }) : item; }); });
+    setMergeHistory(function(old) { return old.concat([{ id: Date.now(), action: "Restored previous brief version", fieldLabel: previous.fieldLabel, quote: previous.quote, timestamp: new Date().toISOString() }]); });
+    setToast("Previous brief version restored. The history entry was retained.");
+  };
+
+  const changeTemplate = function(value) {
+    setTemplateChoice(value);
+    const nextId = value === "auto" ? detectProjectTemplate(request).templateId : value;
+    setQuestionText(makeQuestionDraft(result, nextId, questionLanguage));
+  };
+
+  const changeQuestionLanguage = function(value) {
+    setQuestionLanguage(value);
+    setQuestionText(makeQuestionDraft(result, activeTemplateId, value));
+    setToast("Client questions regenerated in the selected language. Original source quotations are unchanged.");
   };
 
   const forkDraft = result.forks.map(function(item) {
@@ -255,6 +338,34 @@ function App() {
             <span>{request.trim().length} characters · Do not paste passwords or payment details.</span>
             <button className="primary-btn" onClick={runAnalysis} disabled={aiBusy}><Sparkles size={16} /> {aiBusy ? "Reviewing..." : "Review request"} <ArrowRight size={16} /></button>
           </div>
+          <div className="round3-controls">
+            <label>Project template
+              <select value={templateChoice} onChange={function(e) { changeTemplate(e.target.value); }}>
+                <option value="auto">Auto-suggest from request</option>
+                {Object.keys(PROJECT_TEMPLATES).map(function(key) { return <option key={key} value={key}>{PROJECT_TEMPLATES[key].label}</option>; })}
+              </select>
+            </label>
+            <label>Clarification language
+              <select value={questionLanguage} onChange={function(e) { changeQuestionLanguage(e.target.value); }}>
+                {TEMPLATE_LANGUAGE_OPTIONS.map(function(item) { return <option key={item.value} value={item.value}>{item.label}</option>; })}
+              </select>
+            </label>
+            <div className="template-detection">
+              <b>{PROJECT_TEMPLATES[activeTemplateId].label}</b>
+              <span>{templateChoice === "auto" ? "Auto-suggested from wording; choose another template when needed." : "Selected by you."} Template prompts are questions only, never confirmed requirements.</span>
+            </div>
+          </div>
+          <div className="template-prompts">
+            <div className="panel-title"><div><ClipboardList size={16} /><h3>Adaptive template prompts</h3></div><span className="count">{templateQuestions.length} questions</span></div>
+            <p className="panel-help">{PROJECT_TEMPLATES[activeTemplateId].description} Source: project template, not client evidence.</p>
+            <ul>{templateQuestions.map(function(item) { return <li key={item.key}>{item.prompt}</li>; })}</ul>
+            <div className="template-extra">
+              <b>Deliverables to agree:</b> {PROJECT_TEMPLATES[activeTemplateId].deliverables.join(" ")}
+              <br /><b>Dependencies to confirm:</b> {PROJECT_TEMPLATES[activeTemplateId].dependencies.join(" ")}
+              <br /><b>Acceptance checks to define:</b> {PROJECT_TEMPLATES[activeTemplateId].acceptance.join(" ")}
+            </div>
+            <button className="outline-btn small" type="button" onClick={function() { setQuestionText(makeQuestionDraft(result, activeTemplateId, questionLanguage)); setActive("questions"); setToast("Template prompts added to the editable client questions."); }}>Add template prompts to client questions</button>
+          </div>
           <div className="privacy-row">
             <label className="consent-toggle"><input type="checkbox" checked={aiEnabled} onChange={function(e) { setAiEnabled(e.target.checked); }} /> <span>Enable Gemini AI assist using a redacted copy only</span></label>
             <span className="privacy-note"><Shield size={14} /> Email and phone masking runs in your browser before AI is called.</span>
@@ -278,6 +389,16 @@ function App() {
           <div className="stat missing"><span>MISSING</span><b>{result.missing.length}</b><small>Not specified</small></div>
           <div className="stat total"><span>TOTAL FINDINGS</span><b>{total}</b><small>Review before sharing</small></div>
         </div>
+        <section className="quality-gate">
+          <div><span className="eyebrow">BRIEF QUALITY GATE</span><h3>{readiness.status}</h3><p>Reasons are shown below; this is not an AI confidence score.</p></div>
+          <div className="gate-metrics">
+            <span><b>{readiness.missing}</b> missing decisions</span>
+            <span><b>{readiness.unclear}</b> unclear items</span>
+            <span><b>{readiness.contradictions}</b> contradictions</span>
+            <span><b>{readiness.pendingProposals}</b> reply proposals to review</span>
+          </div>
+          <small>Active template: {readiness.template}. Template questions remain unconfirmed until the client answers.</small>
+        </section>
 
         {active === "overview" && (
           <div className="review-grid">
@@ -319,18 +440,37 @@ function App() {
         </section>}
 
         {active === "reply" && <section className="panel editor-panel">
-          <div className="panel-title"><div><GitMerge size={18} /><h3>Reply merge</h3></div></div>
-          <p className="panel-help">Paste the client's reply. BriefReady proposes which open items it may answer. Review the changes before applying them.</p>
-          <textarea className="editor reply-editor" value={reply} onChange={function(e) { setReply(e.target.value); }} placeholder="Example: The budget is ₹40,000. We need the first version by 18 December 2026. We will provide all photos." rows={7} />
-          <button className="primary-btn" onClick={applyReplyMerge}><GitMerge size={15} /> Preview reply merge</button>
-          {mergePreview && <div className="merge-preview">
-            <h3>Proposed change log</h3>
-            {mergePreview.changes.length ? mergePreview.changes.map(function(change, i) {
-              return <div className="change-row" key={i}><b>{change.item}</b><span>{change.before} → {change.after}</span><q>{change.quote}</q></div>;
-            }) : <Empty text="No clear answer matched an open item. Nothing has been changed." />}
-            {mergePreview.changes.length > 0 && <button className="primary-btn" onClick={acceptMerge}>Apply reviewed changes</button>}
-            <p className="panel-help">Applying is a human decision. The client reply is retained in the brief's change log.</p>
+          <div className="panel-title"><div><GitMerge size={18} /><h3>Reply Merge 2.0</h3></div><button className="outline-btn small" onClick={restoreLastAccepted} disabled={!mergeHistory.some(function(item) { return item.action === "Accepted" && item.beforeResult; })}>Restore previous version</button></div>
+          <p className="panel-help">Each reply sentence is mapped only to an open decision. Review the exact quote, confidence explanation and proposed value. Nothing changes until you approve it.</p>
+          <textarea className="editor reply-editor" value={reply} onChange={function(e) { setReply(e.target.value); }} placeholder="Example: Our budget is ₹40,000. The delivery deadline is 18 December 2026. We will provide all photos." rows={7} />
+          <button className="primary-btn" onClick={applyReplyMerge}><GitMerge size={15} /> Analyse reply and create proposals</button>
+          {replyProposals.length > 0 && <div className="proposal-list">
+            <h3>Per-question proposals</h3>
+            {replyProposals.map(function(proposal) {
+              return <article className="proposal-card" key={proposal.id}>
+                <div className="proposal-heading"><b>{proposal.fieldLabel}</b><span className={"mini-badge " + (proposal.status === "Accepted" ? "ok" : proposal.status === "Conflict" || proposal.status === "Needs clarification" ? "warn" : "")}>{proposal.status}</span></div>
+                <p className="panel-help">Target question: {proposal.question}</p>
+                <q className="proposal-quote">{proposal.quote}</q>
+                {proposal.alternatives && proposal.alternatives.map(function(quote, index) { return <q className="proposal-quote conflict-quote" key={index}>Conflicting answer: {quote}</q>; })}
+                <label className="proposal-value">Proposed value (edit before accepting)
+                  <input value={proposal.editedValue} onChange={function(e) { setReplyProposals(function(old) { return old.map(function(item) { return item.id === proposal.id ? Object.assign({}, item, { editedValue: e.target.value }) : item; }); }); }} />
+                </label>
+                <div className="proposal-confidence"><b>{proposal.confidenceBand} confidence</b><span>{proposal.confidenceReason}</span></div>
+                <div className="proposal-actions">
+                  <button className="finding-action" type="button" disabled={proposal.status !== "Proposed"} onClick={function() { decideReplyProposal(proposal, "accept"); }}>Accept proposal</button>
+                  <button className="finding-action" type="button" disabled={!proposal.editedValue.trim() || proposal.status === "Accepted" || proposal.status === "Rejected"} onClick={function() { decideReplyProposal(proposal, "edit"); }}>Edit &amp; accept</button>
+                  <button className="finding-action reject" type="button" disabled={proposal.status === "Accepted" || proposal.status === "Rejected"} onClick={function() { decideReplyProposal(proposal, "reject"); }}>Reject</button>
+                  <button className="outline-btn small" type="button" disabled={proposal.status === "Accepted"} onClick={function() { decideReplyProposal(proposal, "followup"); }}>Draft follow-up</button>
+                </div>
+              </article>;
+            })}
           </div>}
+          <div className="history-panel">
+            <div className="panel-title"><h3>Append-only decision history</h3><span className="count">{mergeHistory.length} events</span></div>
+            {mergeHistory.length ? mergeHistory.slice().reverse().map(function(event) {
+              return <div className="history-row" key={event.id}><b>{event.action}: {event.fieldLabel}</b><span>{event.quote}</span><small>{new Date(event.timestamp).toLocaleString()}</small></div>;
+            }) : <Empty text="Accepted, rejected and restored decisions will appear here. The history is not silently cleared by undo." />}
+          </div>
         </section>}
 
         {active === "forks" && <section className="panel editor-panel">
