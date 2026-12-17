@@ -286,10 +286,10 @@ export function analyzeMultilingualRequest(source) {
   const contradictions = [];
   const resolvedMissingKeys = [];
   const rules = [
-    { id: "multi-website", type: "Project type", text: "Website project", key: "scope", re: /(?:\bwebsite\b|\bweb site\b|वेबसाइट|वेब साइट|site banana|website banana)/iu },
-    { id: "multi-mobile", type: "Project type", text: "Mobile application", key: "features", re: /(?:\bmobile app\b|\bandroid app\b|\bios app\b|मोबाइल ऐप|मोबाईल अॅप|ऐप बनाना|app banana)/iu },
-    { id: "multi-api", type: "Project type", text: "API / backend project", key: "features", re: /(?:\bapi\b|\bbackend\b|\bendpoint\b|बैकएंड|बॅकएंड)/iu },
-    { id: "multi-uiux", type: "Project type", text: "UI/UX design project", key: "scope", re: /(?:\bui\/ux\b|\bfigma\b|\bwireframe\b|डिज़ाइन|डिझाइन)/iu },
+    { id: "multi-website", type: "Project type", text: "Website project", key: null, re: /(?:\bwebsite\b|\bweb site\b|वेबसाइट|वेब साइट|site banana|website banana)/iu },
+    { id: "multi-mobile", type: "Project type", text: "Mobile application", key: null, re: /(?:\bmobile app\b|\bandroid app\b|\bios app\b|मोबाइल ऐप|मोबाईल अॅप|ऐप बनाना|app banana)/iu },
+    { id: "multi-api", type: "Project type", text: "API / backend project", key: null, re: /(?:\bapi\b|\bbackend\b|\bendpoint\b|बैकएंड|बॅकएंड)/iu },
+    { id: "multi-uiux", type: "Project type", text: "UI/UX design project", key: null, re: /(?:\bui\/ux\b|\bfigma\b|\bwireframe\b|डिज़ाइन|डिझाइन)/iu },
     { id: "multi-booking", type: "Feature", text: "Booking functionality", key: "features", re: /(?:\bonline booking\b|\bbooking feature\b|ऑनलाइन बुकिंग|बुकिंग सुविधा|booking chahiye)/iu },
     { id: "multi-payment", type: "Feature", text: "Payment functionality", key: "features", re: /(?:\bpayment gateway\b|\bpayments?\b|पेमेंट|भुगतान|पेमेंट सुविधा)/iu },
     { id: "multi-no-login", type: "Constraint", text: "Login is not required", key: "features", re: /(?:\bno login\b|\bwithout login\b|\blogin nahi chahiye\b|लॉगिन नहीं चाहिए|लॉगिन की जरूरत नहीं|लॉगिन आवश्यक नहीं)/iu },
