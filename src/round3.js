@@ -272,11 +272,10 @@ export function localizeClarificationQuestions(questions, language) {
 
 export function detectRequestLanguage(source) {
   const text = String(source || "");
-  if (/[ऀ-़ॐ-ॡ]/u.test(text)) return /(आहे|पाहिजे|करायचे|कुठे|कधी|मंजूर|व्यवस्थापित)/u.test(text) ? "mr" : "hi";
+  if (/[ऀ-़ॐ-ॡ]/u.test(text)) return /(आहे|पाहिजे|नाही|लवकर|करायचे|करायची|कुठे|कधी|मंजूर|व्यवस्थित)/u.test(text) ? "mr" : "hi";
   if (/\b(kya|hai|nahi|chahiye|karna|kaise|mera|aap|mujhe)\b/i.test(text)) return "hinglish";
   return "en";
 }
-
 
 export function analyzeMultilingualRequest(source) {
   const text = String(source || "");
@@ -381,8 +380,8 @@ export function buildReplyProposals(result, reply) {
     const unique = candidates.filter(function(sentence, index) {
       return candidates.findIndex(function(other) { return valueSignature(other, rule.key) === valueSignature(sentence, rule.key); }) === index;
     });
-    const missingSpecificValue = rule.key === "budget" && !unique.some(function(sentence) { return /(?:₹|inr|usd|\\$|€|£)\\s?\\d|\\d[\\d,]*(?:\\.\\d+)?\\s?(?:inr|rupees|rs\\.?|usd|dollars|eur|euros)\\b/i.test(sentence); });
-    const hasVague = missingSpecificValue || unique.some(function(sentence) { return /\\b(?:soon|asap|reasonable|usual|later|quickly|some time|tbd|to be decided|not decided)\\b/i.test(sentence); });
+    const missingSpecificValue = rule.key === "budget" && !unique.some(function(sentence) { return /(?:₹|inr|usd|\$|€|£)\s?\d|\d[\d,]*(?:\.\d+)?\s?(?:inr|rupees|rs\.?|usd|dollars|eur|euros)\b/i.test(sentence); });
+    const hasVague = missingSpecificValue || unique.some(function(sentence) { return /\b(?:soon|asap|reasonable|usual|later|quickly|some time|tbd|to be decided|not decided)\b/i.test(sentence); });
     const hasDifferentValues = unique.length > 1 && unique.some(function(sentence) { return valueSignature(sentence, rule.key) !== valueSignature(unique[0], rule.key); });
     const conflict = hasDifferentValues && (
       rule.key === "budget" || rule.key === "deadline" ||
