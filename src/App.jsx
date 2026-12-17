@@ -73,13 +73,14 @@ function App() {
   const [mergePreview, setMergePreview] = useState(null);
   const [forkChoices, setForkChoices] = useState({});
   const [templateChoice, setTemplateChoice] = useState("auto");
-  const [questionLanguage, setQuestionLanguage] = useState("en");
+  const [questionLanguage, setQuestionLanguage] = useState("auto");
   const [replyProposals, setReplyProposals] = useState(function() { return loadDraftValue("replyProposals", []); });
   const [mergeHistory, setMergeHistory] = useState(function() { return loadDraftValue("mergeHistory", []); });
   const [toast, setToast] = useState("");
 
   const activeTemplateId = templateChoice === "auto" ? detectProjectTemplate(request).templateId : templateChoice;
-  const templateQuestions = getTemplateQuestions(activeTemplateId, questionLanguage);
+  const activeQuestionLanguage = questionLanguage === "auto" ? detectRequestLanguage(request) : questionLanguage;
+  const templateQuestions = getTemplateQuestions(activeTemplateId, activeQuestionLanguage);
   const readiness = calculateReadiness(result, replyProposals, activeTemplateId);
   const total = result.confirmed.length + result.unclear.length + result.missing.length;
 
@@ -161,7 +162,7 @@ function App() {
     const base = analyzeRequest(request);
     setResult(base);
     setBrief(buildBrief(base, request));
-    setQuestionText(makeQuestionDraft(base, activeTemplateId, questionLanguage));
+    setQuestionText(makeQuestionDraft(base, activeTemplateId, activeQuestionLanguage));
     setActive("overview");
     setAiStatus("Rule-based analysis completed.");
     if (aiEnabled) {
@@ -171,7 +172,7 @@ function App() {
         const response = await fetch("/api/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ source: redacted.maskedText, language: questionLanguage })
+          body: JSON.stringify({ source: redacted.maskedText, language: activeQuestionLanguage })
         });
         const data = await response.json().catch(function() { return {}; });
         if (!response.ok) throw new Error(data.error || "AI analysis is unavailable.");
@@ -193,7 +194,7 @@ function App() {
         });
         setResult(merged);
         setBrief(buildBrief(merged, request));
-        setQuestionText(makeQuestionDraft(merged, activeTemplateId, questionLanguage));
+        setQuestionText(makeQuestionDraft(merged, activeTemplateId, activeQuestionLanguage));
         setAiStatus("Gemini-assisted analysis ran. Exact quotes were checked against the redacted request; unsupported claims remain Unclear.");
         setToast("Request reviewed with AI assistance and evidence checks.");
       } catch (error) {
@@ -292,7 +293,8 @@ function App() {
 
   const changeQuestionLanguage = function(value) {
     setQuestionLanguage(value);
-    setQuestionText(makeQuestionDraft(result, activeTemplateId, value));
+    const nextLanguage = value === "auto" ? detectRequestLanguage(request) : value;
+    setQuestionText(makeQuestionDraft(result, activeTemplateId, nextLanguage));
     setToast("Client questions regenerated in the selected language. Original source quotations are unchanged.");
   };
 
@@ -347,12 +349,13 @@ function App() {
             </label>
             <label>Clarification language
               <select value={questionLanguage} onChange={function(e) { changeQuestionLanguage(e.target.value); }}>
+                <option value="auto">Auto-detect from request</option>
                 {TEMPLATE_LANGUAGE_OPTIONS.map(function(item) { return <option key={item.value} value={item.value}>{item.label}</option>; })}
               </select>
             </label>
             <div className="template-detection">
               <b>{PROJECT_TEMPLATES[activeTemplateId].label}</b>
-              <span>{templateChoice === "auto" ? "Auto-suggested from wording; choose another template when needed." : "Selected by you."} Template prompts are questions only, never confirmed requirements.</span>
+              <span>{templateChoice === "auto" ? "Auto-suggested from wording; choose another template when needed." : "Selected by you."} Questions: {activeQuestionLanguage === "hi" ? "Hindi" : activeQuestionLanguage === "mr" ? "Marathi" : activeQuestionLanguage === "hinglish" ? "Hinglish" : "English"}. Original evidence quotes remain unchanged.</span>
             </div>
           </div>
           <div className="template-prompts">
@@ -451,7 +454,7 @@ function App() {
                 <div className="proposal-heading"><b>{proposal.fieldLabel}</b><span className={"mini-badge " + (proposal.status === "Accepted" ? "ok" : proposal.status === "Conflict" || proposal.status === "Needs clarification" ? "warn" : "")}>{proposal.status}</span></div>
                 <p className="panel-help">Target question: {proposal.question}</p>
                 <q className="proposal-quote">{proposal.quote}</q>
-                {proposal.alternatives && proposal.alternatives.map(function(quote, index) { return <q className="proposal-quote conflict-quote" key={index}>Conflicting answer: {quote}</q>; })}
+                {proposal.alternatives && proposal.alternatives.map(function(quote, index) { return <q className="proposal-quote conflict-quote" key={index}>{proposal.status === "Conflict" ? "Conflicting answer: " : "Additional matching sentence: "}{quote}</q>; })}
                 <label className="proposal-value">Proposed value (edit before accepting)
                   <input value={proposal.editedValue} onChange={function(e) { setReplyProposals(function(old) { return old.map(function(item) { return item.id === proposal.id ? Object.assign({}, item, { editedValue: e.target.value }) : item; }); }); }} />
                 </label>
