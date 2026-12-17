@@ -272,7 +272,7 @@ export function localizeClarificationQuestions(questions, language) {
 
 export function detectRequestLanguage(source) {
   const text = String(source || "");
-  if (/[ऀ-़ॐ-ॡ]/u.test(text)) return /\b(aahe|nahi|kay|karaycha|pahije)\b/i.test(text) ? "mr" : "hi";
+  if (/[ऀ-़ॐ-ॡ]/u.test(text)) return /(आहे|पाहिजे|करायचे|कुठे|कधी|मंजूर|व्यवस्थापित)/u.test(text) ? "mr" : "hi";
   if (/\b(kya|hai|nahi|chahiye|karna|kaise|mera|aap|mujhe)\b/i.test(text)) return "hinglish";
   return "en";
 }
@@ -313,12 +313,14 @@ export function buildReplyProposals(result, reply) {
   const openKeys = new Set([...(result.missing || []).map(function(x) { return x.key; })]);
   const proposals = [];
   FIELD_RULES.forEach(function(rule) {
+    if (!openKeys.has(rule.key)) return;
     const candidates = sentences.filter(function(sentence) { return rule.pattern.test(sentence); });
     if (!candidates.length) return;
     const unique = candidates.filter(function(sentence, index) {
       return candidates.findIndex(function(other) { return valueSignature(other, rule.key) === valueSignature(sentence, rule.key); }) === index;
     });
-    const hasVague = unique.some(function(sentence) { return /\b(?:soon|asap|reasonable|usual|later|quickly|some time)\b/i.test(sentence); });
+    const missingSpecificValue = rule.key === "budget" && !unique.some(function(sentence) { return /(?:₹|inr|usd|\\$|€|£)\\s?\\d|\\d[\\d,]*(?:\\.\\d+)?\\s?(?:inr|rupees|rs\\.?|usd|dollars|eur|euros)\\b/i.test(sentence); });
+    const hasVague = missingSpecificValue || unique.some(function(sentence) { return /\\b(?:soon|asap|reasonable|usual|later|quickly|some time|tbd|to be decided|not decided)\\b/i.test(sentence); });
     const conflict = unique.length > 1 && unique.some(function(sentence) { return valueSignature(sentence, rule.key) !== valueSignature(unique[0], rule.key); });
     const quote = unique[0];
     const highCue = new RegExp("\\b" + rule.label.split(" ")[0] + "\\b", "i").test(quote) || rule.key === "budget" && /₹|inr|usd|\$|€|£/i.test(quote);
