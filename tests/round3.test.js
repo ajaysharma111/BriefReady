@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   PROJECT_TEMPLATES, detectProjectTemplate, detectRequestLanguage,
   getTemplateQuestions, localizeClarificationQuestions, buildReplyProposals,
-  applyReplyProposal, calculateReadiness, analyzeMultilingualRequest
+  applyReplyProposal, calculateReadiness, analyzeMultilingualRequest,
+  mergeQuestionDrafts, mergeReplyFollowupQuestionDraft, assessDeadlineCompleteness,
+  isDeadlineComplete
 } from "../src/round3.js";
 
 describe("Round 3 — Adaptive Project Templates", function() {
@@ -34,6 +36,17 @@ describe("Round 3 — Adaptive Project Templates", function() {
     const hindi = getTemplateQuestions("website", "hi");
     expect(hindi[0].prompt).not.toBe(english[0].prompt);
     expect(hindi[0].englishPrompt).toBe(english[0].prompt);
+  });
+
+  it("appends template prompts without overwriting edited client questions", function() {
+    const manual = "1. Keep this manually edited question?\n2. Confirm our custom payment provider?";
+    const additions = "1. [Website / E-commerce · template prompt] Which pages are required?\n2. [Website / E-commerce · template prompt] Confirm our custom payment provider?";
+    const merged = mergeQuestionDrafts(manual, additions);
+    expect(merged).toContain("1. Keep this manually edited question?");
+    expect(merged).toContain("2. Confirm our custom payment provider?");
+    expect(merged).toContain("3. [Website / E-commerce · template prompt] Which pages are required?");
+    expect(merged.match(/custom payment provider/g)).toHaveLength(1);
+    expect(mergeQuestionDrafts(merged, additions)).toBe(merged);
   });
 });
 
@@ -72,6 +85,54 @@ describe("Round 3 — Reply Merge 2.0", function() {
     const proposals = buildReplyProposals(result, "The delivery deadline is 18 December 2026. The delivery deadline is 20 December 2026.");
     const deadline = proposals.find(function(item) { return item.fieldKey === "deadline"; });
     expect(deadline.status).toBe("Conflict");
+  });
+
+  it("keeps date-only deadlines in clarification with medium confidence", function() {
+    const proposals = buildReplyProposals(result, "The delivery deadline is 18 December 2026.");
+    const deadline = proposals.find(function(item) { return item.fieldKey === "deadline"; });
+    expect(deadline.status).toBe("Needs clarification");
+    expect(deadline.confidenceBand).toBe("Medium");
+    expect(deadline.question).toBe("What exact delivery time and time zone should apply to 18 December 2026?");
+    expect(deadline.confidenceReason).toContain("delivery time and time zone");
+  });
+
+  it("accepts a complete deadline only when date, time and time zone are present", function() {
+    const complete = "The delivery deadline is 18 December 2026 at 5:00 PM IST.";
+    const partial = "The delivery deadline is 18 December 2026 at 5:00 PM.";
+    const completeProposal = buildReplyProposals(result, complete).find(function(item) { return item.fieldKey === "deadline"; });
+    const partialProposal = buildReplyProposals(result, partial).find(function(item) { return item.fieldKey === "deadline"; });
+    expect(assessDeadlineCompleteness(complete).complete).toBe(true);
+    expect(isDeadlineComplete(complete)).toBe(true);
+    expect(completeProposal.status).toBe("Proposed");
+    expect(partialProposal.status).toBe("Needs clarification");
+    expect(partialProposal.question).toBe("Which time zone should apply to the delivery time for 18 December 2026?");
+  });
+
+  it("asks only for the missing time when a date and time zone are supplied", function() {
+    const deadline = buildReplyProposals(result, "The delivery deadline is 18 December 2026 IST.")
+      .find(function(item) { return item.fieldKey === "deadline"; });
+    expect(deadline.status).toBe("Needs clarification");
+    expect(deadline.question).toBe("What exact delivery time should apply on 18 December 2026?");
+  });
+
+  it("replaces generic deadline prompts with one targeted follow-up and preserves manual questions", function() {
+    const existing = [
+      "1. What is the exact delivery deadline, including date, time and time zone?",
+      "2. What visual style defines modern?",
+      "3. [General / Not sure · template prompt] What is the target delivery date and time zone?",
+      "4. My custom launch question?"
+    ].join("\n");
+    const proposal = {
+      fieldKey: "deadline",
+      question: "What exact delivery time and time zone should apply to 18 December 2026?"
+    };
+    const updated = mergeReplyFollowupQuestionDraft(existing, proposal);
+    expect(updated).toContain("1. What visual style defines modern?");
+    expect(updated).toContain("2. My custom launch question?");
+    expect(updated).toContain("3. What exact delivery time and time zone should apply to 18 December 2026?");
+    expect(updated).not.toContain("What is the exact delivery deadline");
+    expect(updated).not.toContain("What is the target delivery date and time zone?");
+    expect(mergeReplyFollowupQuestionDraft(updated, proposal)).toBe(updated);
   });
 
   it("keeps vague budget answers in clarification instead of confirming them", function() {

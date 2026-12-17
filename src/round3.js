@@ -404,6 +404,79 @@ const OPEN_ITEM_QUESTIONS = {
   acceptance: "What observable checks define completion and client approval?"
 };
 
+
+const GENERAL_TEMPLATE_DEADLINE_QUESTION = PROJECT_TEMPLATES.general.questions.find(function(item) {
+  return item[0] === "deadline";
+})[1];
+
+const DEADLINE_DATE_PATTERN = /\b(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)[a-z]*\.?[,]?\s+\d{4}|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)[a-z]*\.?\s+\d{1,2}(?:st|nd|rd|th)?[,]?\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|20\d{2}-\d{2}-\d{2})\b/i;
+const DEADLINE_TIME_PATTERN = /\b(?:[01]?\d|2[0-3]):[0-5]\d(?:\s?(?:am|pm))?\b|\b(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s?(?:am|pm)\b|\b(?:noon|midnight|end of day|eod)\b/i;
+const DEADLINE_TIME_ZONE_PATTERN = /\b(?:UTC|GMT|IST|BST|CET|CEST|EET|EEST|EST|EDT|CST|CDT|MST|MDT|PST|PDT|AEST|AEDT|ACST|JST|KST|SGT|HKT)\b|UTC\s*[+-]\s*\d{1,2}(?::?\d{2})?|GMT\s*[+-]\s*\d{1,2}(?::?\d{2})?|Asia\/[A-Za-z_]+/i;
+
+export function assessDeadlineCompleteness(text) {
+  const source = String(text || "");
+  const dateMatch = source.match(DEADLINE_DATE_PATTERN);
+  const hasTime = DEADLINE_TIME_PATTERN.test(source);
+  const hasTimeZone = DEADLINE_TIME_ZONE_PATTERN.test(source);
+  const missing = [];
+  if (!hasTime) missing.push("delivery time");
+  if (!hasTimeZone) missing.push("time zone");
+  return {
+    complete: Boolean(dateMatch && hasTime && hasTimeZone),
+    date: dateMatch ? dateMatch[0] : "",
+    hasDate: Boolean(dateMatch),
+    hasTime: hasTime,
+    hasTimeZone: hasTimeZone,
+    missing: missing
+  };
+}
+
+export function isDeadlineComplete(text) {
+  return assessDeadlineCompleteness(text).complete;
+}
+
+function parseQuestionDraft(draft) {
+  return String(draft || "").split(/\r?\n/).map(function(line) {
+    return line.trim().replace(/^\d+\.\s*/, "");
+  }).filter(Boolean);
+}
+
+function formatQuestionDraft(items) {
+  return items.map(function(item, index) { return (index + 1) + ". " + item; }).join("\n");
+}
+
+function questionKey(question) {
+  return String(question || "").replace(/^\[[^\]]*template prompt\]\s*/i, "")
+    .replace(/\s+/g, " ").trim().toLocaleLowerCase();
+}
+
+export function mergeQuestionDrafts(existing, additions) {
+  const combined = parseQuestionDraft(existing);
+  const seen = new Set(combined.map(questionKey));
+  parseQuestionDraft(additions).forEach(function(question) {
+    const key = questionKey(question);
+    if (key && !seen.has(key)) {
+      combined.push(question);
+      seen.add(key);
+    }
+  });
+  return formatQuestionDraft(combined);
+}
+
+export function mergeReplyFollowupQuestionDraft(existing, proposal) {
+  const question = String(proposal && proposal.question || "").trim();
+  if (!question) return String(existing || "");
+  let questions = parseQuestionDraft(existing);
+  if (proposal.fieldKey === "deadline") {
+    const superseded = new Set([
+      questionKey(OPEN_ITEM_QUESTIONS.deadline),
+      questionKey(GENERAL_TEMPLATE_DEADLINE_QUESTION)
+    ]);
+    questions = questions.filter(function(item) { return !superseded.has(questionKey(item)); });
+  }
+  return mergeQuestionDrafts(formatQuestionDraft(questions), question);
+}
+
 function valueSignature(text, key) {
   const numbers = String(text).match(/\d{1,4}(?:[,.]\d{1,2})?/g) || [];
   if (key === "budget") return numbers.join("|") + "|" + (text.match(/₹|inr|usd|\$|€|£|rupees|rs\.?/i) || [""])[0].toLowerCase();
@@ -426,6 +499,8 @@ export function buildReplyProposals(result, reply) {
     });
     const missingSpecificValue = rule.key === "budget" && !unique.some(function(sentence) { return /(?:₹|inr|usd|\$|€|£)\s?\d|\d[\d,]*(?:\.\d+)?\s?(?:inr|rupees|rs\.?|usd|dollars|eur|euros)\b/i.test(sentence); });
     const hasVague = missingSpecificValue || unique.some(function(sentence) { return /\b(?:soon|asap|reasonable|usual|later|quickly|some time|tbd|to be decided|not decided)\b/i.test(sentence); });
+    const deadlineCompleteness = rule.key === "deadline" ? assessDeadlineCompleteness(unique[0]) : null;
+    const deadlineNeedsClarification = Boolean(deadlineCompleteness && !deadlineCompleteness.complete);
     const hasDifferentValues = unique.length > 1 && unique.some(function(sentence) { return valueSignature(sentence, rule.key) !== valueSignature(unique[0], rule.key); });
     const conflict = hasDifferentValues && (
       rule.key === "budget" || rule.key === "deadline" ||
@@ -434,18 +509,27 @@ export function buildReplyProposals(result, reply) {
     );
     const quote = unique[0];
     const highCue = new RegExp("\\b" + rule.label.split(" ")[0] + "\\b", "i").test(quote) || rule.key === "budget" && /₹|inr|usd|\$|€|£/i.test(quote);
+    const deadlineQuestion = deadlineNeedsClarification
+      ? deadlineCompleteness.hasDate
+        ? deadlineCompleteness.hasTime && !deadlineCompleteness.hasTimeZone
+          ? "Which time zone should apply to the delivery time for " + deadlineCompleteness.date + "?"
+          : !deadlineCompleteness.hasTime && deadlineCompleteness.hasTimeZone
+            ? "What exact delivery time should apply on " + deadlineCompleteness.date + "?"
+            : "What exact delivery time and time zone should apply to " + deadlineCompleteness.date + "?"
+        : "What exact delivery date, time and time zone should apply?"
+      : OPEN_ITEM_QUESTIONS.deadline;
     proposals.push({
       id: "proposal-" + rule.key,
       fieldKey: rule.key,
       fieldLabel: rule.label,
-      question: OPEN_ITEM_QUESTIONS[rule.key] || "Please confirm the " + rule.label.toLowerCase() + " details.",
+      question: rule.key === "deadline" ? deadlineQuestion : OPEN_ITEM_QUESTIONS[rule.key] || "Please confirm the " + rule.label.toLowerCase() + " details.",
       quote: quote,
       alternatives: unique.slice(1),
       proposedValue: quote,
       editedValue: quote,
-      confidenceBand: conflict || hasVague ? "Low" : highCue ? "High" : "Medium",
-      confidenceReason: conflict ? "More than one different answer appears in this reply. Resolve the conflict before accepting." : hasVague ? "The reply contains relative or subjective wording; it does not settle the field." : highCue ? "The sentence explicitly names this field or includes a matching amount." : "The sentence matches this field pattern, but the match is heuristic. Verify the quote and target.",
-      status: conflict ? "Conflict" : hasVague ? "Needs clarification" : "Proposed",
+      confidenceBand: conflict || hasVague ? "Low" : deadlineNeedsClarification ? "Medium" : highCue ? "High" : "Medium",
+      confidenceReason: conflict ? "More than one different answer appears in this reply. Resolve the conflict before accepting." : hasVague ? "The reply contains relative or subjective wording; it does not settle the field." : deadlineNeedsClarification ? "The date is explicit, but " + deadlineCompleteness.missing.join(" and ") + " are still missing." : highCue ? "The sentence explicitly names this field or includes a matching amount." : "The sentence matches this field pattern, but the match is heuristic. Verify the quote and target.",
+      status: conflict ? "Conflict" : hasVague || deadlineNeedsClarification ? "Needs clarification" : "Proposed",
       targetWasOpen: openKeys.has(rule.key)
     });
   });
