@@ -35,7 +35,7 @@ The Round 3 branch was run in a Node 22 Vercel Sandbox after dependency installa
 - **Total at that run: 67 tests passed, 0 failed.**
 - Vite production build completed successfully after the test suite.
 
-The above result applies to the tested source revision before the later README and extra localisation dictionary edits. Re-run \`npm ci && npm test && npm run build\` on the final commit before submission and update this record if the result changes.
+The final Round 3 branch was tested in a Node 22 Vercel Sandbox with a clean lockfile install. The merged production deployment also reran the repository's test-and-build pipeline: npm ci passed, 67 tests passed with 0 failures, and the Vite production build succeeded. The live production /api/analyze smoke test with Marathi language selection returned a Marathi clarification question and retained the original Marathi quote. These are automated regression and smoke-test results for the documented examples, not a general translation benchmark or proof of every end-to-end browser path.
 
 ## Important interpretation
 
