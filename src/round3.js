@@ -203,6 +203,50 @@ const TRANSLATIONS = {
   }
 };
 
+
+const EXTRA_QUESTION_TRANSLATIONS = {
+  hi: {
+    "Are there any additional pages, user roles, workflows or deliverables beyond those listed?": "सूचीबद्ध चीज़ों के अलावा क्या अतिरिक्त पेज, user roles, workflows या deliverables चाहिए?",
+    "What must each main feature do, and which features are essential for the first release?": "हर मुख्य feature को क्या करना चाहिए और पहली release के लिए कौन-से features ज़रूरी हैं?",
+    "What is the approved project budget or budget range, and in which currency?": "स्वीकृत project budget या उसकी range क्या है और किस currency में?",
+    "Who will supply final text, images, logo and other assets, and when will they be ready?": "अंतिम text, images, logo और अन्य assets कौन देगा और वे कब तक तैयार होंगे?",
+    "What observable checks define completion and client approval?": "काम पूरा होने और client approval के लिए कौन-से जाँच योग्य मानदंड होंगे?",
+    "How many review and revision rounds are included?": "कितने review और revision rounds शामिल हैं?",
+    "Who is responsible for content, approvals, testing and other dependencies?": "content, approvals, testing और अन्य dependencies की ज़िम्मेदारी किसकी है?",
+    "Who will own the source code, domain, hosting account and final assets after handover?": "handover के बाद source code, domain, hosting account और final assets का मालिक कौन होगा?",
+    "What is the exact delivery deadline, including date, time and time zone?": "डिलीवरी की सटीक अंतिम तारीख, समय और time zone क्या है?",
+    "Which visual style, references or brand guidelines define “user-friendly”?": "“User-friendly” के लिए कौन-सी visual style, references या brand guidelines चाहिए?",
+    "What measurable quality or acceptance criteria should be met?": "कौन-से measurable quality या acceptance criteria पूरे होने चाहिए?",
+    "Which users and usability expectations should the product support?": "product को किन users और usability expectations को support करना चाहिए?"
+  },
+  mr: {
+    "Are there any additional pages, user roles, workflows or deliverables beyond those listed?": "दिलेल्या यादीव्यतिरिक्त आणखी पाने, user roles, workflows किंवा deliverables आवश्यक आहेत का?",
+    "What must each main feature do, and which features are essential for the first release?": "प्रत्येक मुख्य feature ने काय करावे आणि पहिल्या release साठी कोणती features आवश्यक आहेत?",
+    "What is the approved project budget or budget range, and in which currency?": "मंजूर project budget किंवा budget range किती आणि कोणत्या चलनात?",
+    "Who will supply final text, images, logo and other assets, and when will they be ready?": "अंतिम मजकूर, images, logo आणि इतर assets कोण देईल आणि ते कधी तयार होतील?",
+    "What observable checks define completion and client approval?": "काम पूर्ण झाले आणि क्लायंटची मंजुरी मिळाली हे ठरवण्यासाठी कोणत्या तपासण्या असतील?",
+    "How many review and revision rounds are included?": "किती review आणि revision rounds समाविष्ट आहेत?",
+    "Who is responsible for content, approvals, testing and other dependencies?": "मजकूर, मंजुरी, testing आणि इतर dependencies ची जबाबदारी कोणाची आहे?",
+    "Who will own the source code, domain, hosting account and final assets after handover?": "handover नंतर source code, domain, hosting account आणि अंतिम assets ची मालकी कोणाकडे असेल?",
+    "Which visual style, references or brand guidelines define “user-friendly”?": "“User-friendly” साठी कोणती visual style, references किंवा brand guidelines आवश्यक आहेत?",
+    "What measurable quality or acceptance criteria should be met?": "कोणती मोजता येणारी quality किंवा acceptance criteria पूर्ण करावी लागतील?",
+    "Which users and usability expectations should the product support?": "उत्पादनाने कोणते users आणि usability expectations समर्थित करावेत?"
+  },
+  hinglish: {
+    "Are there any additional pages, user roles, workflows or deliverables beyond those listed?": "Listed items ke alawa koi extra pages, user roles, workflows ya deliverables chahiye?",
+    "What must each main feature do, and which features are essential for the first release?": "Har main feature ko kya karna hai aur first release ke liye kaunse features essential hain?",
+    "What is the approved project budget or budget range, and in which currency?": "Approved project budget ya range kya hai aur kaunsi currency mein?",
+    "Who will supply final text, images, logo and other assets, and when will they be ready?": "Final text, images, logo aur assets kaun dega aur kab tak ready honge?",
+    "What observable checks define completion and client approval?": "Project complete aur client approval ke liye kaunse measurable checks honge?",
+    "How many review and revision rounds are included?": "Kitne review aur revision rounds include hain?",
+    "Who is responsible for content, approvals, testing and other dependencies?": "Content, approvals, testing aur dependencies ki responsibility kiski hai?",
+    "Who will own the source code, domain, hosting account and final assets after handover?": "Handover ke baad source code, domain, hosting aur final assets ka owner kaun hoga?",
+    "Which visual style, references or brand guidelines define “user-friendly”?": "“User-friendly” ke liye kaunsi visual style, references ya brand guidelines follow karni hain?",
+    "What measurable quality or acceptance criteria should be met?": "Kaunse measurable quality ya acceptance criteria meet hone chahiye?",
+    "Which users and usability expectations should the product support?": "Product ko kaunse users aur usability expectations support karni chahiye?"
+  }
+};
+
 const QUESTION_TRANSLATIONS = {
   hi: {
     "What visual style, examples or brand guidelines define “modern”?": "“Modern” का क्या मतलब है—कौन-सी visual style, examples या brand guidelines चाहिए?",
@@ -263,7 +307,7 @@ export function getTemplateQuestions(templateId, language) {
 export function localizeClarificationQuestions(questions, language) {
   const lang = language || "en";
   if (lang === "en") return (questions || []).slice();
-  const dictionary = Object.assign({}, TRANSLATIONS[lang] || {}, QUESTION_TRANSLATIONS[lang] || {});
+  const dictionary = Object.assign({}, TRANSLATIONS[lang] || {}, QUESTION_TRANSLATIONS[lang] || {}, EXTRA_QUESTION_TRANSLATIONS[lang] || {});
   const prefix = lang === "hi" ? "कृपया स्पष्ट करें: " : lang === "mr" ? "कृपया स्पष्ट करा: " : "Please clear karo: ";
   return (questions || []).map(function(question) {
     return dictionary[question] || prefix + question;
