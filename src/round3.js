@@ -291,7 +291,7 @@ export function analyzeMultilingualRequest(source) {
     { id: "multi-api", type: "Project type", text: "API / backend project", key: null, re: /(?:\bapi\b|\bbackend\b|\bendpoint\b|बैकएंड|बॅकएंड)/iu },
     { id: "multi-uiux", type: "Project type", text: "UI/UX design project", key: null, re: /(?:\bui\/ux\b|\bfigma\b|\bwireframe\b|डिज़ाइन|डिझाइन)/iu },
     { id: "multi-booking", type: "Feature", text: "Booking functionality", key: "features", re: /(?:\bonline booking\b|\bbooking feature\b|ऑनलाइन बुकिंग|बुकिंग सुविधा|booking chahiye)/iu },
-    { id: "multi-payment", type: "Feature", text: "Payment functionality", key: "features", re: /(?:\bpayment gateway\b|\bpayments?\b|पेमेंट|भुगतान|पेमेंट सुविधा)/iu },
+    { id: "multi-payment", type: "Feature", text: "Payment functionality", key: "features", re: /(?:\bpayment gateway\b|\bpayments?\b|पेमेंट|भुगतान|पेमेंट सुविधा|payment chahiye)/iu },
     { id: "multi-no-login", type: "Constraint", text: "Login is not required", key: "features", re: /(?:\bno login\b|\bwithout login\b|\blogin nahi chahiye\b|लॉगिन नहीं चाहिए|लॉगिन की जरूरत नहीं|लॉगिन आवश्यक नहीं)/iu },
     { id: "multi-login", type: "Constraint", text: "Login is required", key: "features", re: /(?:\blogin required\b|\bmust log in\b|\blogin chahiye\b|\blogin hona chahiye\b|लॉगिन चाहिए|साइन इन आवश्यक|लॉगिन करना होगा)/iu },
     { id: "multi-budget", type: "Budget", text: "Budget amount stated", key: "budget", re: /(?:₹|रु\.?|रुपये|रुपए|रूपये|rs\.?|inr)\s?[\d,]+|[\d,]+\s?(?:रुपये|रुपए|रूपये|रु\.?|rs\.?|inr)/iu },
