@@ -12,7 +12,7 @@ import {
   PROJECT_TEMPLATES, TEMPLATE_LANGUAGE_OPTIONS, detectProjectTemplate,
   detectRequestLanguage, getTemplateQuestions, localizeClarificationQuestions,
   buildReplyProposals, applyReplyProposal as applyRound3ReplyProposal,
-  calculateReadiness
+  analyzeMultilingualRequest, calculateReadiness
 } from "./round3.js";
 import "./style.css";
 
@@ -160,6 +160,14 @@ function App() {
     setForkChoices({});
     setSelectedQuote("");
     const base = analyzeRequest(request);
+    const multilingual = analyzeMultilingualRequest(request);
+    base.confirmed = base.confirmed.concat(multilingual.confirmed.filter(function(item) {
+      return !base.confirmed.some(function(old) { return old.text === item.text && old.quote === item.quote; });
+    }));
+    base.unclear = base.unclear.concat(multilingual.unclear);
+    base.missing = base.missing.filter(function(item) { return !multilingual.resolvedMissingKeys.includes(item.key); });
+    base.contradictions = base.contradictions.concat(multilingual.contradictions);
+    base.questions = base.questions.concat(multilingual.unclear.map(function(item) { return item.question; })).filter(Boolean);
     setResult(base);
     setBrief(buildBrief(base, request));
     setQuestionText(makeQuestionDraft(base, activeTemplateId, activeQuestionLanguage));
