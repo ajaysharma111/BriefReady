@@ -114,6 +114,7 @@ Never commit a real API key. Do not send passwords or confidential information. 
 - Decision history and draft persistence are browser-local. There is no user account, database, or cloud synchronisation.
 - The original contradiction checker covers selected common patterns; it is not a complete logical contradiction engine.
 - Gemini capacity, quota, or credential failures do not block the deterministic analysis workflow.
+- Full development-dependency audit reports three advisories in the Vitest 3 dependency tree (one moderate, two critical); the suggested remediation requires a major Vitest 5 upgrade and was not applied without a separate compatibility review. `npm audit --omit=dev` reports zero production-dependency vulnerabilities.
 - The 40 synthetic multilingual examples are regression checks, not a formal external user study or benchmark.
 
 ## Development and AI disclosure
