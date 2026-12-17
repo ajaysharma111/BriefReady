@@ -12,7 +12,8 @@ import {
   PROJECT_TEMPLATES, TEMPLATE_LANGUAGE_OPTIONS, detectProjectTemplate,
   detectRequestLanguage, getTemplateQuestions, localizeClarificationQuestions,
   buildReplyProposals, applyReplyProposal as applyRound3ReplyProposal,
-  analyzeMultilingualRequest, calculateReadiness
+  analyzeMultilingualRequest, calculateReadiness, mergeQuestionDrafts,
+  mergeReplyFollowupQuestionDraft, isDeadlineComplete
 } from "./round3.js";
 import "./style.css";
 
@@ -247,8 +248,7 @@ function App() {
       return;
     }
     if (action === "followup") {
-      const followup = proposal.question;
-      setQuestionText(function(old) { return (old ? old + "\n" : "") + (old.split("\n").length + 1) + ". " + followup; });
+      setQuestionText(function(old) { return mergeReplyFollowupQuestionDraft(old, proposal); });
       setReplyProposals(function(old) { return old.map(function(item) { return item.id === proposal.id ? Object.assign({}, item, { status: "Follow-up drafted" }) : item; }); });
       setActive("questions");
       setToast("Follow-up added to your editable client questions. Nothing was sent.");
@@ -259,6 +259,10 @@ function App() {
       return;
     }
     const acceptedValue = action === "edit" ? proposal.editedValue : proposal.proposedValue;
+    if (action === "edit" && proposal.fieldKey === "deadline" && proposal.status === "Needs clarification" && !isDeadlineComplete(acceptedValue)) {
+      setToast("Add the missing delivery date, time and time zone before accepting this deadline.");
+      return;
+    }
     const applied = applyRound3ReplyProposal(result, proposal, acceptedValue);
     if (!applied.applied) {
       setToast("A non-empty value and exact client quotation are required.");
@@ -374,7 +378,7 @@ function App() {
               <br /><b>Dependencies to confirm:</b> {PROJECT_TEMPLATES[activeTemplateId].dependencies.join(" ")}
               <br /><b>Acceptance checks to define:</b> {PROJECT_TEMPLATES[activeTemplateId].acceptance.join(" ")}
             </div>
-            <button className="outline-btn small" type="button" onClick={function() { setQuestionText(makeQuestionDraft(result, activeTemplateId, activeQuestionLanguage)); setActive("questions"); setToast("Template prompts added to the editable client questions."); }}>Add template prompts to client questions</button>
+            <button className="outline-btn small" type="button" onClick={function() { setQuestionText(function(old) { return mergeQuestionDrafts(old, makeQuestionDraft(result, activeTemplateId, activeQuestionLanguage)); }); setActive("questions"); setToast("Template prompts added without removing your existing client questions."); }}>Add template prompts to client questions</button>
           </div>
           <div className="privacy-row">
             <label className="consent-toggle"><input type="checkbox" checked={aiEnabled} onChange={function(e) { setAiEnabled(e.target.checked); }} /> <span>Enable Gemini AI assist using a redacted copy only</span></label>
