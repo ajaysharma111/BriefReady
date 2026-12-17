@@ -10,3 +10,43 @@
 
 
 .finding-card{display:block;width:100%;text-align:left;border-radius:8px;padding:12px 10px;margin:8px 0;background:#fff;border:1px solid #e9edf2;color:inherit}.finding-card.finding-selected{border-color:#9dbd6b;background:#f8fbf3}.source-hint-button{display:inline-block;border:0;background:transparent;padding:4px 0;cursor:pointer;font:inherit}.finding-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}.finding-action{border:1px solid #dce5d1;background:#f4f8ef;color:#587637;border-radius:6px;padding:6px 9px;font-size:9px;font-weight:700;cursor:pointer}.finding-action.reject{border-color:#f0d9d9;background:#fff7f7;color:#a45353}.finding-action:hover{filter:brightness(.97)}.finding-action:focus-visible,.source-hint-button:focus-visible{outline:3px solid #9fc66d;outline-offset:2px}
+
+
+/* Round 3: adaptive templates, multilingual prompts and human-reviewed reply merge */
+.round3-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:15px;padding-top:14px;border-top:1px solid #edf0f4}
+.round3-controls label,.proposal-value{display:grid;gap:7px;font-size:10px;font-weight:700;color:#56647a}
+.round3-controls select,.proposal-value input{width:100%;min-width:0;border:1px solid #dfe6ee;background:#fbfcfe;border-radius:8px;padding:10px;color:#26334a;font:11px 'DM Sans';outline:none}
+.round3-controls select:focus,.proposal-value input:focus{border-color:#8fae61;box-shadow:0 0 0 3px #a9d47a25}
+.template-detection{grid-column:1/-1;display:grid;gap:4px;background:#f4f7ef;border:1px solid #e4ecd9;padding:11px;border-radius:8px}
+.template-detection b{font-size:11px;color:#506e30}
+.template-detection span{font-size:10px;line-height:1.5;color:#728166}
+.template-prompts{margin-top:13px;padding:14px;border:1px solid #e8edf2;border-radius:9px;background:#fcfdfb}
+.template-prompts ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 20px;padding-left:18px;margin:10px 0;color:#526078;font-size:10px;line-height:1.5}
+.template-extra{margin:12px 0;padding:10px;background:#f7f8fa;border-radius:7px;color:#718096;font-size:9px;line-height:1.7}
+.template-extra b{color:#56647a}
+.quality-gate{display:grid;grid-template-columns:minmax(180px,.7fr) minmax(0,1.8fr);gap:12px;align-items:center;background:#17243a;color:#fff;border-radius:12px;padding:15px 18px;margin:0 0 15px}
+.quality-gate h3{font:800 17px Manrope;margin:4px 0}
+.quality-gate p{font-size:9px;color:#b6c2d4;margin:0}
+.quality-gate>small{grid-column:1/-1;color:#aebbd0;font-size:9px}
+.gate-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.gate-metrics span{background:#ffffff0d;border:1px solid #ffffff14;border-radius:7px;padding:8px;color:#c6d0df;font-size:9px}
+.gate-metrics b{color:#c5f28f;font-size:14px;margin-right:4px}
+.proposal-list,.history-panel{margin-top:16px;padding-top:14px;border-top:1px solid #edf0f4}
+.proposal-list>h3{font:700 13px Manrope;margin:0 0 8px}
+.proposal-card{border:1px solid #e7ebf1;border-radius:9px;padding:13px;margin:9px 0;background:#fcfdff}
+.proposal-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.proposal-heading>b{font-size:12px}
+.proposal-quote{display:block;white-space:pre-wrap;background:#f4f6fa;border-left:2px solid #8da95d;padding:8px 10px;margin:8px 0;color:#59677d;font-size:10px;line-height:1.5}
+.proposal-value{margin-top:8px}
+.proposal-confidence{display:grid;gap:3px;margin-top:9px;padding:9px;border-radius:7px;background:#f6f8fb}
+.proposal-confidence>b{font-size:10px;color:#5c6b80}
+.proposal-confidence span{font-size:9px;line-height:1.5;color:#8290a3}
+.proposal-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.proposal-actions button:disabled{opacity:.45;cursor:not-allowed}
+.history-panel{margin-top:18px}
+.history-row{display:grid;gap:4px;padding:9px 0;border-top:1px solid #eef1f5}
+.history-row>b{font-size:10px;color:#526078}
+.history-row>span{font-size:9px;color:#78869a;white-space:pre-wrap}
+.history-row>small{font-size:8px;color:#a0a9b6}
+@media(max-width:850px){.quality-gate{grid-template-columns:1fr}.quality-gate>small{grid-column:auto}}
+@media(max-width:650px){.round3-controls{grid-template-columns:1fr}.template-prompts ul{grid-template-columns:1fr}.gate-metrics{grid-template-columns:1fr 1fr}.proposal-actions button{flex:1 1 auto}}
