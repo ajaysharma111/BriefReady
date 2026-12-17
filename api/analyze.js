@@ -96,6 +96,14 @@ export default async function handler(req, res) {
   if (source.length > 12000) {
     return res.status(413).json({ error: "Request is too long. Keep it under 12,000 characters." });
   }
+  const requestedLanguage = req.body && req.body.language;
+  const language = ["en", "hi", "mr", "hinglish"].includes(requestedLanguage) ? requestedLanguage : "en";
+  const languageNames = {
+    en: "English",
+    hi: "Hindi",
+    mr: "Marathi",
+    hinglish: "Hinglish (Romanised Hindi mixed with English)"
+  };
 
   const primaryModel = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const modelSequence = getModelFallbackSequence(primaryModel);
@@ -114,6 +122,9 @@ export default async function handler(req, res) {
     "For every finding, copy one exact contiguous quote from the request. Never invent, paraphrase or combine quote fragments.",
     "Use Confirmed only when the quote states a concrete requirement. Vague words, relative dates, ambiguous quantities and unclear responsibilities must be Unclear.",
     "Do not infer budget, deadline, ownership, acceptance criteria or page count if absent.",
+    "Write each clarification question in " + languageNames[language] + ". Keep the finding text concise and preserve the source language where practical.",
+    "Every quote must remain an exact contiguous substring of the supplied source, in its original script. Never translate or transliterate an evidence quote.",
+    "Preserve dates, numbers, currency values and negation; if you are uncertain, mark the finding Unclear.",
     "Return concise findings. Ask one short question when a point is unclear.",
     "Return JSON that matches the response schema.",
     "PROJECT REQUEST (contact details were redacted in the browser):\n" + source
