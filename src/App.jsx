@@ -109,9 +109,7 @@ function App() {
     }
     setResult(next);
     setBrief(buildBrief(next, request, reply));
-    const nextQuestions = next.unclear.filter(function(x) { return x.question; }).map(function(x) { return x.question; })
-      .concat(next.missing.map(function(x) { return x.question; })).filter(Boolean).slice(0, 5);
-    setQuestionText(nextQuestions.map(function(q, i) { return (i + 1) + ". " + q; }).join("\n"));
+    setQuestionText(makeQuestionDraft(next, activeTemplateId, activeQuestionLanguage));
     setToast(nextStatus === "Rejected" ? "Finding rejected and recorded in the brief." : "Finding status updated. Review the brief before sharing.");
   };
 
@@ -296,7 +294,8 @@ function App() {
   const changeTemplate = function(value) {
     setTemplateChoice(value);
     const nextId = value === "auto" ? detectProjectTemplate(request).templateId : value;
-    setQuestionText(makeQuestionDraft(result, nextId, questionLanguage));
+    const outputLanguage = questionLanguage === "auto" ? detectRequestLanguage(request) : questionLanguage;
+    setQuestionText(makeQuestionDraft(result, nextId, outputLanguage));
   };
 
   const changeQuestionLanguage = function(value) {
@@ -375,7 +374,7 @@ function App() {
               <br /><b>Dependencies to confirm:</b> {PROJECT_TEMPLATES[activeTemplateId].dependencies.join(" ")}
               <br /><b>Acceptance checks to define:</b> {PROJECT_TEMPLATES[activeTemplateId].acceptance.join(" ")}
             </div>
-            <button className="outline-btn small" type="button" onClick={function() { setQuestionText(makeQuestionDraft(result, activeTemplateId, questionLanguage)); setActive("questions"); setToast("Template prompts added to the editable client questions."); }}>Add template prompts to client questions</button>
+            <button className="outline-btn small" type="button" onClick={function() { setQuestionText(makeQuestionDraft(result, activeTemplateId, activeQuestionLanguage)); setActive("questions"); setToast("Template prompts added to the editable client questions."); }}>Add template prompts to client questions</button>
           </div>
           <div className="privacy-row">
             <label className="consent-toggle"><input type="checkbox" checked={aiEnabled} onChange={function(e) { setAiEnabled(e.target.checked); }} /> <span>Enable Gemini AI assist using a redacted copy only</span></label>
