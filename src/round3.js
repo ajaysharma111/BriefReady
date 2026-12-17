@@ -22,7 +22,7 @@ export const PROJECT_TEMPLATES = {
   },
   website: {
     id: "website", label: "Website / E-commerce", description: "Pages, content, hosting, responsive behaviour and conversion flows.",
-    hints: ["website", "web page", "webpage", "e-commerce", "ecommerce", "shop", "landing page"],
+    hints: ["website", "web page", "webpage", "e-commerce", "ecommerce", "shop", "landing page", "वेबसाइट", "वेब साइट", "site banana", "website banana"],
     questions: [
       ["pages", "Which pages and page types are required for launch?"],
       ["responsive", "Which mobile, tablet and desktop breakpoints and browsers must be supported?"],
@@ -38,7 +38,7 @@ export const PROJECT_TEMPLATES = {
   },
   mobile: {
     id: "mobile", label: "Mobile application", description: "Platform coverage, device support, app flows, permissions and release.",
-    hints: ["mobile app", "ios", "android", "iphone", "ipad", "play store", "app store"],
+    hints: ["mobile app", "ios", "android", "iphone", "ipad", "play store", "app store", "मोबाइल ऐप", "मोबाईल अॅप", "ऐप बनाना", "app banana"],
     questions: [
       ["platforms", "Is the app for iOS, Android or both, and what minimum OS versions are supported?"],
       ["devices", "Which phone and tablet sizes or device classes must be supported?"],
@@ -54,7 +54,7 @@ export const PROJECT_TEMPLATES = {
   },
   api: {
     id: "api", label: "API / Backend", description: "Contracts, consumers, security, operations and deployment requirements.",
-    hints: ["api", "backend", "endpoint", "rest", "graphql", "database", "microservice", "webhook"],
+    hints: ["api", "backend", "endpoint", "rest", "graphql", "database", "microservice", "webhook", "बैकएंड", "बॅकएंड"],
     questions: [
       ["consumers", "Which applications or teams consume this API?"],
       ["endpoints", "What endpoints, methods, request fields and response contracts are required?"],
@@ -70,7 +70,7 @@ export const PROJECT_TEMPLATES = {
   },
   uiux: {
     id: "uiux", label: "UI/UX design", description: "Users, journeys, design system, prototypes and developer handoff.",
-    hints: ["ui/ux", "ui ux", "figma", "wireframe", "prototype", "user journey", "design system"],
+    hints: ["ui/ux", "ui ux", "figma", "wireframe", "prototype", "user journey", "design system", "डिज़ाइन", "डिझाइन", "design banana"],
     questions: [
       ["users", "Who are the target users, and what user needs should the design address?"],
       ["journeys", "Which user journeys and key screens must be designed?"],
@@ -275,6 +275,68 @@ export function detectRequestLanguage(source) {
   if (/[ऀ-़ॐ-ॡ]/u.test(text)) return /(आहे|पाहिजे|करायचे|कुठे|कधी|मंजूर|व्यवस्थापित)/u.test(text) ? "mr" : "hi";
   if (/\b(kya|hai|nahi|chahiye|karna|kaise|mera|aap|mujhe)\b/i.test(text)) return "hinglish";
   return "en";
+}
+
+
+export function analyzeMultilingualRequest(source) {
+  const text = String(source || "");
+  const lines = sentenceList(text);
+  const confirmed = [];
+  const unclear = [];
+  const contradictions = [];
+  const resolvedMissingKeys = [];
+  const rules = [
+    { id: "multi-website", type: "Project type", text: "Website project", key: "scope", re: /(?:\bwebsite\b|\bweb site\b|वेबसाइट|वेब साइट|site banana|website banana)/iu },
+    { id: "multi-mobile", type: "Project type", text: "Mobile application", key: "features", re: /(?:\bmobile app\b|\bandroid app\b|\bios app\b|मोबाइल ऐप|मोबाईल अॅप|ऐप बनाना|app banana)/iu },
+    { id: "multi-api", type: "Project type", text: "API / backend project", key: "features", re: /(?:\bapi\b|\bbackend\b|\bendpoint\b|बैकएंड|बॅकएंड)/iu },
+    { id: "multi-uiux", type: "Project type", text: "UI/UX design project", key: "scope", re: /(?:\bui\/ux\b|\bfigma\b|\bwireframe\b|डिज़ाइन|डिझाइन)/iu },
+    { id: "multi-booking", type: "Feature", text: "Booking functionality", key: "features", re: /(?:\bonline booking\b|\bbooking feature\b|ऑनलाइन बुकिंग|बुकिंग सुविधा|booking chahiye)/iu },
+    { id: "multi-payment", type: "Feature", text: "Payment functionality", key: "features", re: /(?:\bpayment gateway\b|\bpayments?\b|पेमेंट|भुगतान|पेमेंट सुविधा)/iu },
+    { id: "multi-no-login", type: "Constraint", text: "Login is not required", key: "features", re: /(?:\bno login\b|\bwithout login\b|\blogin nahi chahiye\b|लॉगिन नहीं चाहिए|लॉगिन की जरूरत नहीं|लॉगिन आवश्यक नहीं)/iu },
+    { id: "multi-login", type: "Constraint", text: "Login is required", key: "features", re: /(?:\blogin required\b|\bmust log in\b|\blogin chahiye\b|\blogin hona chahiye\b|लॉगिन चाहिए|साइन इन आवश्यक|लॉगिन करना होगा)/iu },
+    { id: "multi-budget", type: "Budget", text: "Budget amount stated", key: "budget", re: /(?:₹|रु\.?|रुपये|रुपए|रूपये|rs\.?|inr)\s?[\d,]+|[\d,]+\s?(?:रुपये|रुपए|रूपये|रु\.?|rs\.?|inr)/iu },
+    { id: "multi-deadline", type: "Deadline", text: "Delivery date stated", key: "deadline", re: /(?:\bby\s+\d{1,2}\b|\b\d{1,2}\s+(?:january|february|march|april|may|june|july|august|september|october|november|december)\b|\d{1,2}\s*(?:जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर|जानेवारी|फेब्रुवारी|मार्च|एप्रिल|मे|जून|जुलै|ऑगस्ट|सप्टेंबर|ऑक्टोबर|नोव्हेंबर|डिसेंबर))/iu },
+    { id: "multi-vague-time", type: "Timeline wording", text: "Relative delivery timing needs clarification", key: null, vague: true, re: /(?:\bsoon\b|\basap\b|\bjaldi\b|\bquickly\b|जल्दी|तुरंत|लवकर|लगेच|शक्य तितक्या लवकर)/iu }
+  ];
+  const hits = [];
+  rules.forEach(function(rule) {
+    const line = lines.find(function(item) { return rule.re.test(item); });
+    if (!line) return;
+    const finding = {
+      id: rule.id,
+      type: rule.type,
+      text: rule.text,
+      quote: line,
+      status: rule.vague ? "Unclear" : "Confirmed",
+      source: "Original request",
+      question: rule.vague ? "What exact calendar date and time should delivery meet?" : "",
+      start: text.indexOf(line),
+      end: text.indexOf(line) + line.length,
+      verified: true,
+      verificationNote: "Matched a supported multilingual phrase in the original text. Quote is preserved verbatim."
+    };
+    hits.push(finding);
+    if (rule.vague) unclear.push(finding);
+    else confirmed.push(finding);
+    if (rule.key) resolvedMissingKeys.push(rule.key);
+  });
+  const noLogin = hits.find(function(item) { return item.id === "multi-no-login"; });
+  const login = hits.find(function(item) { return item.id === "multi-login"; });
+  if (noLogin && login) {
+    contradictions.push({
+      id: "multilingual-login-conflict",
+      label: "Login requirement conflict",
+      issue: "The request includes both a no-login instruction and a login-required instruction.",
+      quotes: [noLogin.quote, login.quote],
+      question: "Should users log in, or should the product work without accounts?"
+    });
+  }
+  return {
+    confirmed: confirmed,
+    unclear: unclear,
+    contradictions: contradictions,
+    resolvedMissingKeys: Array.from(new Set(resolvedMissingKeys))
+  };
 }
 
 function sentenceList(text) {
