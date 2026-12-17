@@ -1,66 +1,126 @@
 # BriefReady — AskFirst Labs
 
-BriefReady turns an incomplete project request into a reviewable project brief. It separates **Confirmed**, **Unclear**, and **Missing** items, preserves source quotations, and helps the person receiving the request ask focused follow-up questions before work begins.
+BriefReady turns an incomplete client request into an evidence-backed, reviewable project brief. It separates confirmed requirements from unclear wording and missing decisions, drafts focused client questions, and keeps people in control of every change.
 
-## Round 2 working features
+**Round 3 extends the existing Round 2 product. It does not replace the original workflow.**
 
-- Paste a client request and keep the original text visible.
+## Live project
+
+- **Application:** https://brief-ready-roan-seven.vercel.app/
+- **Source repository:** https://github.com/ajaysharma111/BriefReady
+
+## Features
+
+### Existing request-analysis workflow
+- Paste a project request and preserve the original text as the source of truth.
 - Deterministic rule-based analysis works without an account or an AI key.
-- Detect deliverables, features, constraints, responsibilities and vague timeline wording.
-- Identify missing decisions with an ordered clarification checklist.
-- Detect selected scope, login and device-support contradictions, showing both source sentences.
-- Click a finding to highlight the source sentence in the original request.
-- Accept a finding, move it to Unclear, or reject it individually; rejected suggestions are retained in the brief.
-- Generate an editable brief and prioritized client questions; copy either output.
-- Fork Questions: choose among possible meanings of vague terms and copy a draft question. Choices are proposals, not confirmed requirements.
-- Reply Merge: paste a client reply, preview candidate changes, review the quotations and explicitly apply the changes. The brief includes a change log.
-- Optional Gemini structured-output analysis. It is off by default and requires a server-side API key.
-- Optional localStorage draft persistence is off by default; when enabled, the request, result, brief, questions and reply are saved on that browser. Unchecking it removes the saved draft.
-- The browser masks email addresses and phone numbers before it sends an AI request. The raw request is not sent to the AI endpoint by the client.
-- The API validates model output with Zod and checks verbatim quotations. AI findings with unsupported numeric values or vague wording remain Unclear.
+- Separate **Confirmed**, **Unclear**, and **Missing** requirements.
+- Show exact source quotations, highlight the original wording, and identify selected scope/login/device contradictions.
+- Accept, move to Unclear, or reject findings; rejected items remain recorded in the brief.
+- Generate an editable brief and prioritised client questions.
+- Optional Gemini structured-output analysis; users opt in before a redacted copy is sent.
+- Browser-side email and phone pattern masking before optional AI requests.
+- Zod validation plus exact-quote and numeric checks; unsupported AI claims remain Unclear.
+- Optional local draft persistence in the browser. It is off by default and can be disabled to remove saved draft data.
 
-## Stack
+### Round 3 improvement 1 — Adaptive Project Templates
+Five project templates are available:
+1. Website / E-commerce
+2. Mobile application
+3. API / Backend
+4. UI/UX design
+5. General / Not sure
 
-- React 18 and Vite
-- JavaScript modules
-- Vercel Serverless Function at \`api/analyze.js\`
-- Google Gemini API (optional, user opt-in)
-- Zod response validation
-- Vitest tests
+Each template adds project-specific clarification prompts, deliverable suggestions, dependencies, and acceptance-check prompts. The app can suggest a template from request wording, or the user can select one manually. Template questions are labelled as prompts and **are never promoted to confirmed client requirements**. The prompts can be added to the editable question list.
+
+### Round 3 improvement 2 — Reply Merge 2.0
+- Analyse a client reply into per-field proposals for currently missing decisions.
+- Show the target question, exact reply quotation, proposed value, qualitative confidence band, and explanation.
+- Flag multiple conflicting budget or deadline values and vague/incomplete answers for clarification.
+- Explicitly accept, edit and accept, reject, or draft a follow-up question for each proposal.
+- Update the brief only after an approval action.
+- Record accepted/rejected/restored decisions in a visible, append-only decision history.
+- Restore the previous accepted brief version while retaining a history event.
+- No messages are sent to clients automatically.
+
+Reply matching is deliberately heuristic and limited to supported field patterns. A confidence band describes the matching rule, not a calibrated probability.
+
+### Round 3 improvement 3 — Multilingual Clarification
+- English, Hindi, Marathi, and Hinglish clarification language options.
+- Automatic language suggestion from common script/word signals, with manual override.
+- Localised template prompts and common clarification questions.
+- Conservative multilingual source-signal extraction for common project terms, login instructions, booking/payment wording, amounts, dates, and relative timing.
+- Original request text and extracted source quotations remain in their original script; changing question language does not rewrite the evidence.
+- Gemini receives the chosen clarification language when AI assist is enabled, with instructions to preserve exact original-script quotations and numbers.
+
+The multilingual evaluation suite contains 40 synthetic examples (10 per language). The tests verify language-routing behaviour, selected phrase extraction, exact quote preservation for extracted findings, and availability of question prompts. This is a curated regression suite, not a claim of general-purpose translation or language-understanding accuracy.
+
+### Supporting quality layer
+The Brief Quality Gate reports missing decisions, unclear findings, contradictions, and pending reply proposals. It displays reason counts and a status; it does not invent an AI confidence score or readiness percentage.
+
+## Architecture
+
+- **Frontend:** React 18, JavaScript, Vite, CSS, lucide-react.
+- **Requirement engine:** deterministic rules in \`src/engine.js\`.
+- **Round 3 logic:** template registry, multilingual phrase helpers, proposal matching, approval and readiness logic in \`src/round3.js\`.
+- **Optional AI endpoint:** Vercel Serverless Function in \`api/analyze.js\`.
+- **AI provider:** Google Gemini, server-side API key, explicit user opt-in, request limits, bounded retries and model fallbacks.
+- **Validation:** Zod schema validation and source quote/numeric support checks.
+- **Tests:** Vitest in \`tests/engine.test.js\` and \`tests/round3.test.js\`.
+
+### Main data flow
+1. User enters a request and chooses or accepts a suggested project template.
+2. Local rules and supported multilingual phrase checks create findings while preserving the original source.
+3. Template prompts add project-specific questions, deliverables, dependencies, and acceptance checks as unconfirmed prompts.
+4. User chooses the language for the editable client questions.
+5. Optional Gemini findings are validated against redacted text and exact quotes.
+6. A client reply is mapped to open fields and shown as proposals.
+7. The user accepts, edits, rejects, or drafts follow-up questions.
+8. Approved values are added to the editable brief and visible history.
 
 ## Run locally
 
+Requirements: Node.js 20 or later and npm.
+
 \`\`\`bash
-npm install
+git clone https://github.com/ajaysharma111/BriefReady.git
+cd BriefReady
+npm ci
 npm test
 npm run build
 npm run dev
 \`\`\`
 
-The Vite development server supports the deterministic local analyzer. The \`/api/analyze\` endpoint is a Vercel function; test the function locally with the Vercel CLI after linking the project.
+The deterministic request analysis and Round 3 local features work without a Gemini key. The \`/api/analyze\` route is a Vercel function; to test it locally, use the Vercel CLI after linking the project.
 
-## Gemini availability and fallback behavior
-
-The Gemini API function uses the configured primary model first. On transient model-capacity errors (503/504), it retries the primary model once with a short backoff, then tries `gemini-3.1-flash-lite` and `gemini-3.8-flash` in order. A successful fallback is reported in the API response. Authentication and quota errors are returned directly instead of being retried as capacity errors. If every model is unavailable, the user still receives the deterministic rule-based analysis and a clear retry message.
-
-## Enable Gemini AI assist
+## Optional Gemini AI assist
 
 1. Create a Gemini API key in Google AI Studio.
-2. In Vercel → Project Settings → Environment Variables, add:
-   - \`GEMINI_API_KEY\` — your private key
-   - \`GEMINI_MODEL\` — optional; defaults to \`gemini-3.8-flash\`
-3. Apply the variables to Preview and Production, then redeploy.
-4. The app defaults to rule-based mode. A user must opt in to Gemini AI assist before an API request is made.
+2. In Vercel → Project Settings → Environment Variables, set:
+   - \`GEMINI_API_KEY\` — private API key
+   - \`GEMINI_MODEL\` — optional model override
+3. Apply the variable to the required deployment environments and redeploy.
+4. In the app, the user must explicitly enable Gemini AI assist before the browser sends the redacted request.
 
-Never commit a real API key. Do not paste secrets or highly sensitive content into the demo. Browser-side masking is a basic privacy measure, not a guarantee that every form of personal or confidential information will be detected. Local draft persistence is opt-in and stores data in that browser's local storage.
+Never commit a real API key. Do not send passwords or confidential information. Browser-side email and phone masking is a basic pattern-based safeguard, not full data-loss prevention.
 
-## Verification and limitations
+## Known limitations
 
-The analyzer is deliberately conservative. A verbatim quote proves the words were present, not that the model interpreted them correctly; users must review all results. The rule-based contradiction checks cover selected common patterns and are not a complete logical contradiction engine. Reply Merge proposes matches for human review and does not automatically send anything to a client.
+- Automatic project-template suggestion uses keyword hints. Ambiguous requests fall back to General and should be reviewed by the user.
+- Multilingual extraction is conservative and phrase-based; it is not a full Hindi/Marathi/Hinglish natural-language parser. Language detection can be uncertain, especially with short or mixed-script text.
+- Localised question coverage is curated. An unrecognised clarification string may retain English wording; users can edit the question before sending.
+- Reply Merge 2.0 matches only supported patterns and currently missing fields. It is not a universal semantic conflict resolver; all proposals require human review.
+- Conflict detection covers selected categories such as differing budgets/deadlines and incompatible one-page/multi-page scope answers.
+- Decision history and draft persistence are browser-local. There is no user account, database, or cloud synchronisation.
+- The original contradiction checker covers selected common patterns; it is not a complete logical contradiction engine.
+- Gemini capacity, quota, or credential failures do not block the deterministic analysis workflow.
+- The 40 synthetic multilingual examples are regression checks, not a formal external user study or benchmark.
 
-The in-memory API request throttle is per warm serverless instance and is not a globally coordinated rate limiter. For a public high-traffic deployment, configure Vercel Firewall or an external shared rate-limit store.
+## Development and AI disclosure
 
-## Project links
+The Round 3 changes extend the pre-existing Round 2 BriefReady application. The project uses React, Vite, lucide-react, Vitest, Zod, Vercel Functions, and the optional Google Gemini API. AI-assisted development tools were used during implementation; Google Gemini is also an optional runtime analysis provider. No API key is stored in this repository.
 
-- GitHub: https://github.com/ajaysharma111/BriefReady
-- Live app: https://brief-ready-roan-seven.vercel.app
+## Tests
+
+\`npm test\` runs the original evidence/privacy regression tests and the Round 3 template, reply-proposal, readiness, and 40-case multilingual tests. \`npm run build\` runs the test suite and the Vite production build.
+
